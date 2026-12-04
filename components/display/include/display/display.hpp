@@ -15,7 +15,8 @@ esp_err_t init();
 void configure(uint8_t brightness, bool flip);
 
 // Sends changed pages within the flush budget. now_ms is the monotonic uptime in milliseconds.
-void show(const core::Framebuffer& frame, uint32_t now_ms);
+// Returns true only when the whole frame is on the panel (every page current, panel on).
+bool show(const core::Framebuffer& frame, uint32_t now_ms);
 
 // Whether the last transfer succeeded.
 bool ok();

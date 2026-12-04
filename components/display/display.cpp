@@ -240,15 +240,15 @@ esp_err_t init() {
     return ESP_OK;
 }
 
-void show(const core::Framebuffer& frame, uint32_t now_ms) {
+bool show(const core::Framebuffer& frame, uint32_t now_ms) {
     const int64_t deadline_us = esp_timer_get_time() + kStartTransferBudgetUs;
     if (init_failed && now_ms - last_init_ms < kRetryMs) {
-        return;
+        return false;
     }
     if (!panel_ready || setup_changed || now_ms - last_init_ms >= kReinitMs) {
         setup_changed = false;
         if (init() != ESP_OK) {
-            return;
+            return false;
         }
     }
     if (!scl_idle_high()) {
@@ -257,7 +257,7 @@ void show(const core::Framebuffer& frame, uint32_t now_ms) {
         last_init_ms = now_ms;
         mark_failed();
         warn("display I2C clock line held low, not touching the bus", ESP_ERR_INVALID_STATE);
-        return;
+        return false;
     }
 
     for (int page = 0; page < core::Framebuffer::kPages; ++page) {
@@ -267,7 +267,7 @@ void show(const core::Framebuffer& frame, uint32_t now_ms) {
             continue;
         }
         if (esp_timer_get_time() >= deadline_us) {
-            return;
+            return false;
         }
 
         page_address[1] = static_cast<uint8_t>(0xB0 | page);
@@ -276,14 +276,14 @@ void show(const core::Framebuffer& frame, uint32_t now_ms) {
         if (error == ESP_OK) {
             // Address the page again next time if the pixel write has to wait for another tick.
             if (esp_timer_get_time() >= deadline_us) {
-                return;
+                return false;
             }
             std::memcpy(page_data.data() + 1, pixels, core::Framebuffer::kWidth);
             error = transmit(page_data.data(), page_data.size());
         }
         if (error != ESP_OK) {
             record_error("display page write failed", error);
-            return;
+            return false;
         }
         std::memcpy(previous, pixels, core::Framebuffer::kWidth);
         dirty[page] = false;
@@ -296,7 +296,7 @@ void show(const core::Framebuffer& frame, uint32_t now_ms) {
             transmit(kPanelOn, sizeof(kPanelOn));
         if (error != ESP_OK) {
             record_error("display switch-on failed", error);
-            return;
+            return false;
         }
         panel_on_pending = false;
     }
@@ -304,6 +304,7 @@ void show(const core::Framebuffer& frame, uint32_t now_ms) {
         ESP_LOGI(kTag, "display recovered");
         recovering = false;
     }
+    return true;
 }
 
 bool ok() { return transfer_ok; }

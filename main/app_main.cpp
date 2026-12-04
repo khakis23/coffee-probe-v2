@@ -85,7 +85,7 @@ bool factory_reset_held() {
             return false;
         }
         core::ui::render_boot_reset(result, hold.seconds_left(), frame);
-        display::show(frame, now_ms);
+        (void)display::show(frame, now_ms);
         if (result == core::menu::BootHold::Reset) {
             return true;
         }

@@ -238,9 +238,16 @@ void ui_step() {
     const core::Settings draft_before = menu.draft();
     const bool action_before = menu.action_chosen();
     const uint8_t page_before = menu.diagnostics_page();
+    // Whether the last frame that fully reached the panel showed Reset/Restart lit.
+    static bool action_shown = false;
     // The press first, so it acts on what the screen showed; a knob change in the same poll
-    // applies after it (Codex review: a tap must never confirm a choice not yet drawn).
-    if (input.press) {
+    // applies after it. A tap confirms Reset or Restart only if a complete frame showed it lit:
+    // if the panel couldn't be updated, the tap is dropped and staff can tap again
+    // (Codex review: a tap must never confirm a choice not yet drawn).
+    if (input.press && *input.press == core::ButtonEvent::Short && menu.action_chosen() &&
+        !action_shown) {
+        ESP_LOGW(kTag, "tap ignored: the screen doesn't show the chosen action yet");
+    } else if (input.press) {
         carry_out(menu.handle(*input.press, now_ms), menu);
     }
     bool knob_turned = false;
@@ -290,7 +297,8 @@ void ui_step() {
     const bool dim = dimmer.update(screen, activity, now_ms);
     const core::Settings& settings = menu.settings();
     display::configure(dim ? 0 : settings.brightness, settings.display_flip);  // Sent on change.
-    display::show(frame, now_ms);
+    const bool shown = display::show(frame, now_ms);
+    action_shown = shown && menu.action_chosen();
     last_render_ms = now_ms;
     rendered = true;
 }
