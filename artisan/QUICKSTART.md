@@ -34,5 +34,6 @@ The CoffeeProbe measures bean temperature in the roaster and sends it to Artisan
 - **-1**: The probe cannot give a trustworthy reading. See **PROBE?** in the table above.
 - **No number**: Check the laptop is still on the **CoffeeProbe-** Wi-Fi. Artisan reconnects by itself within about 10 seconds. Otherwise click **OFF** then **ON**.
 - **Still stuck**: Unplug the probe USB power for 5 seconds, plug it back in, and wait for the temperature.
+- **Artisan closes by itself**: open it again and click **ON**; the probe keeps going. Tell Tyler, because Artisan needs updating (version 5.0.0 or newer).
 
 For first-time laptop setup, see the [Artisan setup guide](SETUP.md). For anything else, ask Tyler.

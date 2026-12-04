@@ -3,7 +3,7 @@
 *The handoff between sessions. Agents update it at the end of every session; Tyler can read it any
 time to see where things stand.*
 
-**Last updated:** 2026-12-03 (Thursday)
+**Last updated:** 2026-12-04 (Friday)
 
 ## In plain English
 
@@ -35,6 +35,11 @@ firmware on it.
 unplugged probe wire and a 10 s power cut each showed **-1** for about 14 s and then recovered by
 themselves, with no gaps and no clicks. Not done yet: the 1-hour run and laptop sleep (Tyler had no
 time; they can fold into the 4-hour soak, #27).
+
+**2026-12-04: first real roast.** The probe read cleanly from charge to drop, with no gaps and no -1.
+**Artisan 4.2.0 crashed three times.** The cause was a bug in the Qt it bundles on macOS 26.7.2 and newer, not the probe.
+Tyler's Mac now runs Artisan 5.0.0, which fixes it: the probe reads on BT and a test recording didn't
+crash. The guides now ask for Artisan 5.0.0 or newer (D-015).
 
 ## MVP plan (D-008)
 
