@@ -157,3 +157,21 @@ everything, replacing UP/DOWN/OK/BACK before the board is wired.
 - The C3 ADC saturates a little below 3.3 V at 12 dB attenuation, so the last bit of the knob's
   travel reads as the end. That only widens the last choice slightly; no calibration is needed.
 - `components/buttons` became `components/controls`.
+
+## D-015 · 2026-12-04 · Artisan 5.0.0 or newer (Tyler, Claude)
+
+Artisan 4.2.0 crashed three times during Tyler's first real roast (2026-12-04, macOS 26.7.3).
+All three Apple crash reports show the same main-thread trace: `QWidget::setCursor` →
+`QImage::toCGImage` → `CGImageCreate` → `CGColorSpaceGetType`, an `EXC_BREAKPOINT`. This is Qt bug
+QTBUG-147602. Qt 6.11.0 and 6.11.1 pass a colour space that has already been released to
+`CGImageCreate`, and macOS 26.7.2 and newer crash on it. Artisan 4.2.0 bundles Qt 6.11.1. The fix is
+qtbase 08e464f8, which is in Qt 6.11.2 and 6.12.0. Artisan 5.0.0 bundles Qt 6.12.0, and its release
+history lists this crash as fixed (Artisan issues 2245 and 2246). The probe was not involved: the
+saved roast has a reading every 2 s from CHARGE to DROP with no gaps or -1.
+
+- **The guides require Artisan 5.0.0 or newer.** 4.2 is not supported on macOS.
+- Tyler's Mac now runs Artisan 5.0.0, the notarized arm64 build checked against GitHub's sha256.
+  Settings carried over: Modbus TCP at 192.168.4.1. Tyler confirmed that BT reads and a test
+  recording did not crash. A copy of 4.2.0 is kept on his Mac in case he needs to go back.
+- The setup-guide pictures are still from 4.2.0. Retake them if the Artisan 5 screens differ enough to
+  confuse staff.

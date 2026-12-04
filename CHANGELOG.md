@@ -18,6 +18,7 @@ All notable changes. Each release lists what changed for the probe, in plain wor
 - Restarts itself after a freeze or crash (#6, #25)
 - Screen burn-in protection: one-pixel shift every 3 minutes, idle screens dim after 10 minutes (#20)
 - Artisan setup guide, checked against Artisan 4.2.0 with screenshots (#17); staff quick-start card draft (#28)
+- The guides ask for Artisan 5.0.0 or newer: Artisan 4.2 crashes on macOS 26.7.2 and newer (D-015)
 
 ### Under the hood
 

@@ -15,7 +15,7 @@ Claude is the sole developer; Tyler is the customer and does the hands-on hardwa
 
 | Topic | Decision | Why |
 |---|---|---|
-| Link to Artisan | **The probe runs its own Wi-Fi network (SoftAP) + Modbus TCP**, which Artisan polls at fixed `192.168.4.1:502`. | Built into stock Artisan, and the most widely used DIY path. Artisan's WebSocket device needs JSON node setup that's hard for a non-technical user. MQTT (Artisan 4.2) needs a broker. |
+| Link to Artisan | **The probe runs its own Wi-Fi network (SoftAP) + Modbus TCP**, which Artisan polls at fixed `192.168.4.1:502`. | Built into stock Artisan, and the most widely used DIY path. Artisan's WebSocket device needs JSON node setup that's hard for a non-technical user. MQTT (Artisan 4.2+) needs a broker. Artisan 5.0.0 or newer is required on a Mac (D-015). |
 | Modbus server | **Our own small read-only server** (function codes 3 and 4), not `esp-modbus` | About 200–300 lines; we control socket timeouts, keepalive and connection slots; no dependency risk on IDF v6; fully host-testable. |
 | ESP-IDF | **v6.0.x** (v5.3 reaches end of life around Jan 2027); fall back to v5.5.x if needed | Latest stable for a new project. Use only the new driver APIs: `i2c_master`, `spi_master`, `temperature_sensor`, `adc_oneshot`. |
 | Display | Direct `i2c_master` driver (no `esp_lcd`, D-011) + **our own 1 KB framebuffer and fonts**; SSD1306 and SH1106 both supported | The OLED part number is unverified (#3 identifies it). Small, testable code. |

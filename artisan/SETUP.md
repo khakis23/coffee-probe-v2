@@ -1,10 +1,10 @@
 # CoffeeProbe Setup Guide for Artisan
 
-> Checked on a real probe with Artisan 4.2.0 on a Mac (December 2026). Windows menus should be the same; the Wi-Fi steps differ (Part 1).
+> Checked on a real probe with Artisan 4.2.0 on a Mac (December 2026); the probe also reads correctly in Artisan 5.0.0. The pictures are from 4.2.0, so Artisan 5 may look slightly different. Windows menus should be the same; the Wi-Fi steps differ (Part 1).
 
 ## What you need
 
-- A laptop with Artisan installed.
+- A laptop with **Artisan 5.0.0 or newer** installed (download it from [artisan.tools](https://artisan.tools/)). On a Mac, Artisan 4.2 closes by itself every few minutes on macOS 26.7.2 and newer.
 - The CoffeeProbe plugged into USB power.
 - About 10 minutes the first time. After that, only Part 4 each roast: the laptop rejoins the probe's Wi-Fi by itself.
 
@@ -122,6 +122,7 @@ Before you click **OK** it should look like this. **Type**, **Host** and **Port*
 | **ET** always shows **-1** | Normal. The probe measures bean temperature (**BT**) only. |
 | No number at all / Artisan shows an error | Check the laptop is still on the **CoffeeProbe-** Wi-Fi (and the probe has power). Artisan reconnects by itself once the Wi-Fi is back; if it doesn't within ~10 seconds, click **OFF** then **ON**. |
 | The number falls when the probe tip gets hotter | The probe's two wires are swapped at the probe board (common with cheap probes, where red is often the minus wire). Ask whoever looks after the probe to swap them. |
+| Artisan closes by itself during a roast | Older Artisan (4.2) does this on newer Macs. Install Artisan 5.0.0 or newer; your settings stay. The probe keeps working meanwhile: open Artisan again and click **ON**. |
 | Can't find the **CoffeeProbe-** Wi-Fi | Unplug the probe's power, wait 5 seconds, plug it back in, and wait 10 seconds. |
 
 ---
