@@ -29,11 +29,21 @@ uint16_t centre(int zone, int zones) {
     return static_cast<uint16_t>((2 * zone + 1) * (kKnobMax + 1) / (2 * zones));
 }
 
+// Feeds enough readings at `position` for a freshly opened page to finish settling.
+void settle(Menu& m, uint16_t position, uint32_t now = kT) {
+    for (int i = 0; i < menu::kKnobSettleSamples; ++i) {
+        m.knob(position, now);
+    }
+}
+
 // Turns the knob so it points at zone `zone` of `zones`: first to the far end (well past the
-// pickup distance from anywhere near the target), then to the target.
+// pickup distance from anywhere near the target; long enough to settle a new page), then to the
+// target.
 void turn_to(Menu& m, int zone, int zones, uint32_t now = 0) {
     const uint16_t target = centre(zone, zones);
-    m.knob(target < kKnobMax / 2 ? kKnobMax : 0, now + kT);
+    const uint16_t far_end = target < kKnobMax / 2 ? kKnobMax : 0;
+    settle(m, far_end, now + kT);
+    m.knob(far_end, now + kT);
     m.knob(target, now + kT);
 }
 
@@ -46,11 +56,12 @@ void open_at(Menu& m, Item item, uint32_t now = 0) {
     REQUIRE(m.cursor() == item);
 }
 
-// Opens item's editor.
+// Opens item's editor, the knob resting on the item's row.
 void edit(Menu& m, Item item) {
     open_at(m, item);
     m.handle(kTap, 0);
     REQUIRE(m.mode() == Mode::Edit);
+    settle(m, centre(static_cast<int>(item), menu::kItemCount));
 }
 
 std::string text(Item item, const Settings& s) {
@@ -76,8 +87,9 @@ TEST_CASE("menu: only a hold opens it; the knob does nothing while closed") {
 
 TEST_CASE("menu: the knob picks up only after a real turn") {
     Menu m{Settings{}};
-    m.knob(560, kT);
+    m.knob(560, 0);
     m.handle(kHold, 0);
+    settle(m, 560);
     CHECK(m.cursor() == Item::TcChip);  // Where the knob points (row 6) isn't taken yet.
     m.knob(560 + core::kKnobPickup - 1, kT);
     m.knob(560 - core::kKnobPickup + 1, kT);
@@ -93,7 +105,7 @@ TEST_CASE("menu: the knob picks up only after a real turn") {
 TEST_CASE("menu: a knob never read before is anchored at its first reading") {
     Menu m{Settings{}};
     m.handle(kHold, 0);
-    m.knob(1000, kT);
+    settle(m, 1000);
     CHECK(m.cursor() == Item::TcChip);
     m.knob(900, kT);
     CHECK(m.cursor() == static_cast<Item>(900 * 11 / 1001));
@@ -530,8 +542,9 @@ TEST_CASE("menu screen: every page draws something different") {
     in.menu = &m;
     const Framebuffer live = draw(in);
 
-    m.knob(0, kT);
+    m.knob(0, 0);
     m.handle(kHold, 0);
+    settle(m, 0);
     const Framebuffer list = draw(in);
     CHECK(list != live);
     // The selected (first) row is a lit bar: its left margin pixel is on.
@@ -714,7 +727,22 @@ TEST_CASE("menu: a knob still settling when a page opens doesn't pick up (Codex 
 
     m.handle(kTap, 2000);
     REQUIRE(m.mode() == Mode::ConfirmReset);
-    m.knob(970, 2000 + kT);
-    m.knob(970 - core::kKnobPickup, 2000 + kT + 10);  // A real turn on this page.
-    CHECK(m.action_chosen());
+    settle(m, 970, 2000 + kT);
+    m.knob(970 - core::kKnobPickup, 2000 + kT + 10);  // A real turn on this page...
+    CHECK(m.action_chosen());                         // ...still on the Reset side.
+}
+
+TEST_CASE("menu: knob readings that failed while a page opened don't count as a turn") {
+    Menu m{Settings{}};
+    open_at(m, Item::FactoryReset);
+    m.handle(kTap, 1000);
+    REQUIRE(m.mode() == Mode::ConfirmReset);
+    // No readings for 500 ms (ADC errors), then the filter's catch-up arrives.
+    m.knob(1000, 1500);
+    m.knob(1000, 1510);
+    CHECK_FALSE(m.action_chosen());
+    settle(m, 1000, 1520);
+    CHECK_FALSE(m.action_chosen());
+    m.knob(1000 - core::kKnobPickup, 1700);
+    CHECK(m.action_chosen());  // A real turn afterwards still works.
 }

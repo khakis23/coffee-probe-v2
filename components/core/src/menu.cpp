@@ -182,6 +182,7 @@ uint8_t choice_index(Item item, const Settings& s) {
 void Menu::enter(Mode mode, uint32_t now_ms) {
     mode_ = mode;
     entered_ms_ = now_ms;
+    settle_samples_ = 0;
     // Pickup: the knob does nothing on the new page until it is turned from where it is now.
     anchored_ = knob_seen_;
     knob_anchor_ = knob_position_;
@@ -292,7 +293,9 @@ void Menu::knob(uint16_t position, uint32_t now_ms) {
         anchored_ = true;
         knob_anchor_ = knob_position_;
     }
-    if (!knob_live_ && now_ms - entered_ms_ < kKnobSettleMs) {
+    if (!knob_live_ &&
+        (now_ms - entered_ms_ < kKnobSettleMs || settle_samples_ < kKnobSettleSamples)) {
+        ++settle_samples_;
         knob_anchor_ = knob_position_;  // Still settling from the previous page.
         return;
     }

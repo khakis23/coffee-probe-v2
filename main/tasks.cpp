@@ -236,6 +236,8 @@ void ui_step() {
     const core::menu::Mode mode_before = menu.mode();
     const core::menu::Item cursor_before = menu.cursor();
     const core::Settings draft_before = menu.draft();
+    const bool action_before = menu.action_chosen();
+    const uint8_t page_before = menu.diagnostics_page();
     // The press first, so it acts on what the screen showed; a knob change in the same poll
     // applies after it (Codex review: a tap must never confirm a choice not yet drawn).
     if (input.press) {
@@ -247,10 +249,13 @@ void ui_step() {
         knob_turned = knob_motion.update(*input.knob);
     }
     menu.tick(now_ms);
-    // Redraw at once when the knob changed what the menu shows, so turning it feels immediate.
+    // Redraw at once when anything the menu shows changed, so turning the knob feels immediate
+    // and the frame is on the panel before the next poll: a tap then never acts on a choice
+    // (Keep/Reset, Later/Restart) that wasn't drawn yet (Codex review).
     const bool changed = input.press.has_value() || menu.mode() != mode_before ||
                          menu.cursor() != cursor_before || menu.draft() != draft_before ||
-                         knob_turned;
+                         menu.action_chosen() != action_before ||
+                         menu.diagnostics_page() != page_before || knob_turned;
     if (rendered && !changed && now_ms - last_render_ms < kRenderPeriodMs) {
         return;
     }

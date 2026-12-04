@@ -55,6 +55,9 @@ enum class Action : uint8_t {
 // 200 ms to within a few steps), and that catch-up must not count as a turn on this page
 // (Codex review: it could arm Reset with no turn on the confirm page).
 inline constexpr uint32_t kKnobSettleMs = 200;
+// ...and for at least this many knob readings, so readings that failed during the window can't
+// leave the first good one counting as a turn (20 readings = 200 ms at the 10 ms poll).
+inline constexpr uint8_t kKnobSettleSamples = 20;
 // The menu closes by itself after this long without a press or a knob change; an unsaved edit
 // is dropped.
 inline constexpr uint32_t kIdleCloseMs = 30'000;
@@ -128,6 +131,7 @@ class Menu {
     bool anchored_{false};
     uint16_t knob_anchor_{0};
     uint32_t entered_ms_{0};
+    uint8_t settle_samples_{0};
     bool knob_live_{false};
     uint8_t zone_{kNoZone};
 };
