@@ -236,13 +236,15 @@ void ui_step() {
     const core::menu::Mode mode_before = menu.mode();
     const core::menu::Item cursor_before = menu.cursor();
     const core::Settings draft_before = menu.draft();
+    // The press first, so it acts on what the screen showed; a knob change in the same poll
+    // applies after it (Codex review: a tap must never confirm a choice not yet drawn).
+    if (input.press) {
+        carry_out(menu.handle(*input.press, now_ms), menu);
+    }
     bool knob_turned = false;
     if (input.knob) {
         menu.knob(*input.knob, now_ms);
         knob_turned = knob_motion.update(*input.knob);
-    }
-    if (input.press) {
-        carry_out(menu.handle(*input.press, now_ms), menu);
     }
     menu.tick(now_ms);
     // Redraw at once when the knob changed what the menu shows, so turning it feels immediate.

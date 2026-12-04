@@ -12,6 +12,9 @@ namespace {
 constexpr const char* kTag = "controls";
 // Read failures are logged at most this often, so a broken ADC doesn't flood the log.
 constexpr uint32_t kErrorLogPeriodMs = 10'000;
+// A knob whose ADC setup failed is set up again this often (Codex review: one failure at boot
+// must not leave the menu without a knob until the next restart).
+constexpr uint32_t kKnobRetryMs = 5'000;
 
 constexpr gpio_num_t kButton = board::kBoard.pins.button;
 constexpr gpio_num_t kKnob = board::kBoard.pins.knob_adc;
@@ -29,6 +32,7 @@ adc_channel_t knob_channel{};
 core::KnobFilter knob_filter;
 uint32_t last_error_log_ms = 0;
 bool error_logged = false;
+uint32_t last_knob_retry_ms = 0;
 
 esp_err_t init_button() {
     if (button_ready || kButton == GPIO_NUM_NC) {
@@ -77,7 +81,15 @@ esp_err_t init_knob() {
 
 std::optional<uint16_t> read_knob(uint32_t now_ms) {
     if (adc == nullptr) {
-        return std::nullopt;
+        if (kKnob == GPIO_NUM_NC || now_ms - last_knob_retry_ms < kKnobRetryMs) {
+            return std::nullopt;
+        }
+        last_knob_retry_ms = now_ms;
+        if (const esp_err_t error = init_knob(); error != ESP_OK) {
+            ESP_LOGD(kTag, "Knob setup retry failed: %s", esp_err_to_name(error));
+            return std::nullopt;
+        }
+        ESP_LOGI(kTag, "Knob set up on retry");
     }
     int raw = 0;
     const esp_err_t error = adc_oneshot_read(adc, knob_channel, &raw);

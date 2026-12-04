@@ -50,6 +50,11 @@ enum class Action : uint8_t {
     FactoryReset,  // Erase the saved settings and restart.
 };
 
+// For this long after a page opens, the knob's starting point follows it: the filtered position
+// may still be catching up with a turn made on the previous page (about 50 ms for most of it,
+// 200 ms to within a few steps), and that catch-up must not count as a turn on this page
+// (Codex review: it could arm Reset with no turn on the confirm page).
+inline constexpr uint32_t kKnobSettleMs = 200;
 // The menu closes by itself after this long without a press or a knob change; an unsaved edit
 // is dropped.
 inline constexpr uint32_t kIdleCloseMs = 30'000;
@@ -103,7 +108,7 @@ class Menu {
     const Settings& draft() const { return draft_; }
 
    private:
-    void enter(Mode mode);
+    void enter(Mode mode, uint32_t now_ms);
     Action handle_list(ButtonEvent event);
     Action handle_edit(ButtonEvent event);
     uint8_t zone_count() const;
@@ -122,6 +127,7 @@ class Menu {
     uint16_t knob_position_{0};
     bool anchored_{false};
     uint16_t knob_anchor_{0};
+    uint32_t entered_ms_{0};
     bool knob_live_{false};
     uint8_t zone_{kNoZone};
 };

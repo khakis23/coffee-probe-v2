@@ -21,6 +21,8 @@ namespace {
 
 constexpr ButtonEvent kTap = ButtonEvent::Short;
 constexpr ButtonEvent kHold = ButtonEvent::Long;
+// Knob readings in the tests come this long after the page opened, past the settling time.
+constexpr uint32_t kT = menu::kKnobSettleMs;
 
 // The middle of zone `zone` of `zones` on the knob's 0..1000 travel.
 uint16_t centre(int zone, int zones) {
@@ -31,8 +33,8 @@ uint16_t centre(int zone, int zones) {
 // pickup distance from anywhere near the target), then to the target.
 void turn_to(Menu& m, int zone, int zones, uint32_t now = 0) {
     const uint16_t target = centre(zone, zones);
-    m.knob(target < kKnobMax / 2 ? kKnobMax : 0, now);
-    m.knob(target, now);
+    m.knob(target < kKnobMax / 2 ? kKnobMax : 0, now + kT);
+    m.knob(target, now + kT);
 }
 
 // Opens the menu (knob resting in the middle) and moves the cursor to item.
@@ -63,7 +65,7 @@ TEST_CASE("menu: only a hold opens it; the knob does nothing while closed") {
     CHECK(m.handle(kTap, 0) == Action::None);
     CHECK(m.mode() == Mode::Closed);
     for (uint16_t p : {0, 1000, 300, 900}) {
-        m.knob(p, 0);
+        m.knob(p, kT);
         CHECK(m.mode() == Mode::Closed);
     }
     CHECK(m.draft() == Settings{});
@@ -74,35 +76,35 @@ TEST_CASE("menu: only a hold opens it; the knob does nothing while closed") {
 
 TEST_CASE("menu: the knob picks up only after a real turn") {
     Menu m{Settings{}};
-    m.knob(560, 0);
+    m.knob(560, kT);
     m.handle(kHold, 0);
     CHECK(m.cursor() == Item::TcChip);  // Where the knob points (row 6) isn't taken yet.
-    m.knob(560 + core::kKnobPickup - 1, 0);
-    m.knob(560 - core::kKnobPickup + 1, 0);
+    m.knob(560 + core::kKnobPickup - 1, kT);
+    m.knob(560 - core::kKnobPickup + 1, kT);
     CHECK(m.cursor() == Item::TcChip);
-    m.knob(600, 0);  // 600 * 11 / 1001 = 6.
+    m.knob(600, kT);  // 600 * 11 / 1001 = 6.
     CHECK(m.cursor() == Item::Flip);
-    m.knob(580, 0);  // Once picked up, small turns count.
+    m.knob(580, kT);  // Once picked up, small turns count.
     CHECK(m.cursor() == Item::Flip);
-    m.knob(530, 0);  // 530 * 11 / 1001 = 5; row 6 starts at 546, minus the 12 margin = 534.
+    m.knob(530, kT);  // 530 * 11 / 1001 = 5; row 6 starts at 546, minus the 12 margin = 534.
     CHECK(m.cursor() == Item::Brightness);
 }
 
 TEST_CASE("menu: a knob never read before is anchored at its first reading") {
     Menu m{Settings{}};
     m.handle(kHold, 0);
-    m.knob(1000, 0);
+    m.knob(1000, kT);
     CHECK(m.cursor() == Item::TcChip);
-    m.knob(900, 0);
+    m.knob(900, kT);
     CHECK(m.cursor() == static_cast<Item>(900 * 11 / 1001));
 }
 
 TEST_CASE("menu: the knob's ends are the list's ends; hold or Exit closes") {
     Menu m{Settings{}};
     open_at(m, Item::Exit);
-    m.knob(0, 0);
+    m.knob(0, kT);
     CHECK(m.cursor() == Item::TcChip);
-    m.knob(1000, 0);
+    m.knob(1000, kT);
     CHECK(m.cursor() == Item::Exit);
     CHECK(m.handle(kTap, 0) == Action::None);
     CHECK(m.mode() == Mode::Closed);
@@ -216,7 +218,7 @@ TEST_CASE("menu: the restart prompt ignores where the knob was left by the edito
     REQUIRE(m.handle(kTap, 0) == Action::Save);
     REQUIRE(m.mode() == Mode::RestartPrompt);
     CHECK_FALSE(m.action_chosen());
-    m.knob(centre(2, 3) + 10, 0);  // A nudge, less than the pickup distance.
+    m.knob(centre(2, 3) + 10, kT);  // A nudge, less than the pickup distance.
     CHECK_FALSE(m.action_chosen());
 }
 
@@ -245,9 +247,9 @@ TEST_CASE("menu: every setting's editor") {
     }
     SUBCASE("offset: -10.0 to +10.0 F in 0.5 F steps") {
         edit(m, Item::Offset);
-        m.knob(0, 0);
+        m.knob(0, kT);
         CHECK(m.draft().offset_deci_f == -100);
-        m.knob(1000, 0);
+        m.knob(1000, kT);
         CHECK(m.draft().offset_deci_f == 100);
         turn_to(m, 20, 41);
         CHECK(m.draft().offset_deci_f == 0);
@@ -279,7 +281,7 @@ TEST_CASE("menu: every setting's editor") {
     SUBCASE("brightness 1..4") {
         edit(m, Item::Brightness);
         CHECK(m.draft().brightness == 3);
-        m.knob(0, 0);
+        m.knob(0, kT);
         CHECK(m.draft().brightness == 0);
         CHECK(text(Item::Brightness, m.draft()) == "1");
     }
@@ -373,11 +375,11 @@ TEST_CASE("menu: closes after 30 s without input, dropping an unsaved edit") {
     Menu m{Settings{}};
     open_at(m, Item::Brightness, 1000);
     m.handle(kTap, 1000);
-    turn_to(m, 1, 4, 20'000);  // A knob change counts as input.
-    m.tick(20'000 + menu::kIdleCloseMs - 1);
+    turn_to(m, 1, 4, 20'000);  // A knob change (at 20 s + kT) counts as input.
+    m.tick(20'000 + kT + menu::kIdleCloseMs - 1);
     CHECK(m.mode() == Mode::Edit);
     m.knob(centre(1, 4) + 3, 25'000);  // Jitter within the zone is not input.
-    m.tick(20'000 + menu::kIdleCloseMs);
+    m.tick(20'000 + kT + menu::kIdleCloseMs);
     CHECK(m.mode() == Mode::Closed);
     CHECK(m.settings().brightness == 3);
     CHECK(m.draft().brightness == 3);
@@ -389,7 +391,7 @@ TEST_CASE("menu: idle close works across the millisecond clock wrapping") {
     open_at(m, Item::TcChip, t0);
     m.tick(t0 + 5000);  // Wrapped: 3999.
     CHECK(m.mode() == Mode::List);
-    m.tick(t0 + menu::kIdleCloseMs);
+    m.tick(t0 + kT + menu::kIdleCloseMs);  // The last input was the knob reaching the row.
     CHECK(m.mode() == Mode::Closed);
 }
 
@@ -399,7 +401,7 @@ TEST_CASE("menu: the restart prompt also closes when idle, without restarting") 
     turn_to(m, 2, 3);
     REQUIRE(m.handle(kTap, 0) == Action::Save);
     turn_to(m, 1, 2);
-    m.tick(menu::kIdleCloseMs);
+    m.tick(kT + menu::kIdleCloseMs);
     CHECK(m.mode() == Mode::Closed);
     CHECK(m.settings().wifi_channel == 11);
 }
@@ -528,7 +530,7 @@ TEST_CASE("menu screen: every page draws something different") {
     in.menu = &m;
     const Framebuffer live = draw(in);
 
-    m.knob(0, 0);
+    m.knob(0, kT);
     m.handle(kHold, 0);
     const Framebuffer list = draw(in);
     CHECK(list != live);
@@ -536,7 +538,7 @@ TEST_CASE("menu screen: every page draws something different") {
     CHECK(list.pixel(0, 12));
     CHECK_FALSE(list.pixel(0, 22));
 
-    m.knob(centre(1, menu::kItemCount), 0);
+    m.knob(centre(1, menu::kItemCount), kT);
     REQUIRE(m.cursor() == Item::Grounded);
     const Framebuffer list2 = draw(in);
     CHECK(list2 != list);
@@ -562,10 +564,10 @@ TEST_CASE("menu screen: the editor's position marker follows the value") {
     ui::Inputs in = live_inputs();
     in.menu = &m;
     edit(m, Item::Brightness);
-    m.knob(0, 0);
+    m.knob(0, kT);
     const Framebuffer low = draw(in);
     CHECK(low.pixel(14, 34));  // Marker at the left end of the track (x 14..18, rows 34..38).
-    m.knob(1000, 0);
+    m.knob(1000, kT);
     const Framebuffer high = draw(in);
     CHECK_FALSE(high.pixel(14, 34));
     CHECK(high.pixel(Framebuffer::kWidth - 14 - 1, 34));  // ...and at the right end.
@@ -693,4 +695,26 @@ TEST_CASE("top bar: the power warning alternates with the connection line") {
     in.state.power_warning = false;
     const Framebuffer hot_only = draw(in);
     CHECK(hot_odd == hot_only);
+}
+
+TEST_CASE("menu: a knob still settling when a page opens doesn't pick up (Codex review)") {
+    Menu m{Settings{}};
+    open_at(m, Item::FactoryReset);
+    m.handle(kTap, 1000);  // Confirm page opens at 1000 ms, the filtered knob still moving.
+    REQUIRE(m.mode() == Mode::ConfirmReset);
+    for (uint16_t p = 880; p <= 940; p += 10) {
+        m.knob(p, 1000 + (p - 880) * 2);  // Catching up over 120 ms.
+    }
+    CHECK_FALSE(m.action_chosen());
+    m.knob(940, 1000 + kT);  // Settled; the anchor is where it stopped.
+    m.knob(970, 1000 + kT + 50);
+    CHECK_FALSE(m.action_chosen());
+    CHECK(m.handle(kTap, 1500) == Action::None);  // Keep: nothing erased.
+    CHECK(m.mode() == Mode::List);
+
+    m.handle(kTap, 2000);
+    REQUIRE(m.mode() == Mode::ConfirmReset);
+    m.knob(970, 2000 + kT);
+    m.knob(970 - core::kKnobPickup, 2000 + kT + 10);  // A real turn on this page.
+    CHECK(m.action_chosen());
 }

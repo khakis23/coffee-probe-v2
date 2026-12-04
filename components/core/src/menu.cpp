@@ -179,8 +179,9 @@ uint8_t choice_index(Item item, const Settings& s) {
     return 0;
 }
 
-void Menu::enter(Mode mode) {
+void Menu::enter(Mode mode, uint32_t now_ms) {
     mode_ = mode;
+    entered_ms_ = now_ms;
     // Pickup: the knob does nothing on the new page until it is turned from where it is now.
     anchored_ = knob_seen_;
     knob_anchor_ = knob_position_;
@@ -197,7 +198,7 @@ Action Menu::handle(ButtonEvent event, uint32_t now_ms) {
             cursor_ = Item::TcChip;
             draft_ = saved_;
             last_input_ms_ = now_ms;
-            enter(Mode::List);
+            enter(Mode::List, last_input_ms_);
         }
         return Action::None;
     }
@@ -208,7 +209,7 @@ Action Menu::handle(ButtonEvent event, uint32_t now_ms) {
         case Mode::Edit:
             return handle_edit(event);
         case Mode::Diagnostics:
-            enter(Mode::List);  // Any press goes back.
+            enter(Mode::List, last_input_ms_);  // Any press goes back.
             return Action::None;
         case Mode::ConfirmReset:
             // Reset only with the knob on "Reset" and a short press: two deliberate steps.
@@ -216,7 +217,7 @@ Action Menu::handle(ButtonEvent event, uint32_t now_ms) {
                 close();
                 return Action::FactoryReset;
             }
-            enter(Mode::List);
+            enter(Mode::List, last_input_ms_);
             return Action::None;
         case Mode::RestartPrompt:
             // Restart only with the knob on "Restart" and a short press, so a double tap while
@@ -226,7 +227,7 @@ Action Menu::handle(ButtonEvent event, uint32_t now_ms) {
                 close();
                 return Action::Restart;
             }
-            enter(Mode::List);
+            enter(Mode::List, last_input_ms_);
             return Action::None;
         case Mode::Closed:
             break;
@@ -241,12 +242,12 @@ Action Menu::handle_list(ButtonEvent event) {
     }
     if (cursor_ == Item::Diagnostics) {
         diagnostics_page_ = 0;
-        enter(Mode::Diagnostics);
+        enter(Mode::Diagnostics, last_input_ms_);
     } else if (cursor_ == Item::FactoryReset) {
-        enter(Mode::ConfirmReset);
+        enter(Mode::ConfirmReset, last_input_ms_);
     } else {
         draft_ = saved_;
-        enter(Mode::Edit);
+        enter(Mode::Edit, last_input_ms_);
     }
     return Action::None;
 }
@@ -255,11 +256,11 @@ Action Menu::handle_edit(ButtonEvent event) {
     if (event == ButtonEvent::Long || draft_ == saved_) {
         // A hold cancels; a press with nothing changed has nothing to write.
         draft_ = saved_;
-        enter(Mode::List);
+        enter(Mode::List, last_input_ms_);
         return Action::None;
     }
     saved_ = draft_;
-    enter(needs_restart(cursor_) ? Mode::RestartPrompt : Mode::List);
+    enter(needs_restart(cursor_) ? Mode::RestartPrompt : Mode::List, last_input_ms_);
     return Action::Save;
 }
 
@@ -290,6 +291,10 @@ void Menu::knob(uint16_t position, uint32_t now_ms) {
         // The first reading since this page opened (the knob was never read before).
         anchored_ = true;
         knob_anchor_ = knob_position_;
+    }
+    if (!knob_live_ && now_ms - entered_ms_ < kKnobSettleMs) {
+        knob_anchor_ = knob_position_;  // Still settling from the previous page.
+        return;
     }
     if (!knob_live_) {
         const int moved = std::abs(static_cast<int>(knob_position_) - knob_anchor_);
@@ -369,7 +374,7 @@ void Menu::tick(uint32_t now_ms) {
 
 void Menu::close() {
     draft_ = saved_;
-    enter(Mode::Closed);
+    enter(Mode::Closed, last_input_ms_);
 }
 
 BootHold BootResetHold::update(bool pressed, uint32_t now_ms) {
