@@ -30,6 +30,12 @@ the room temperature 4×/s. Tyler checked the button and knob: menu opens, knob 
 clockwise with no flicker, edits and cancel work. The board is still plugged into the Mac with the app
 firmware on it.
 
+**Artisan works with the probe** (#17, same evening): Tyler followed `artisan/SETUP.md` on his Mac
+(Artisan 4.2.0) without problems; the temperature shows on **BT**. In a 10.5-minute recording, an
+unplugged probe wire and a 10 s power cut each showed **-1** for about 14 s and then recovered by
+themselves, with no gaps and no clicks. Not done yet: the 1-hour run and laptop sleep (Tyler had no
+time; they can fold into the 4-hour soak, #27).
+
 ## MVP plan (D-008)
 
 | When | Claude | Tyler (about 2 hours in total) |
@@ -113,8 +119,8 @@ The MVP code is complete. Until the board is wired, post-MVP work that needs no 
      `kZoneHysteresis` or add a 100 nF capacitor wiper–GND
    - #24: heat gun on the box until the banner, then TOO HOT; the panel keeps showing it during the
      sleep; the probe wakes and resumes once cool
-2. During #17 (Tyler's first Artisan session): check `artisan/SETUP.md` against the real screens, add
-   screenshots, and confirm which MODBUS input Artisan shows as BT (unconfirmed; the guide has a fallback).
+2. ~~#17: check `artisan/SETUP.md` against the real screens~~ done 2026-12-03: labels match Artisan
+   4.2.0 (Mac), screenshots added, Input 1 shows as BT. Left in #17: 1-hour run, laptop sleep.
 3. All code that can be written without the board is merged. What's left is hardware: #26 fault
    injection (fault-test builds ready: `scripts/flash.sh --fault hang|crash`), #27 soak and heat (then
    tune the thermal thresholds), then #28 (release: `scripts/release.sh`, attach the files and
@@ -133,14 +139,15 @@ temperature only. The enclosure is Tyler's; this project delivers firmware, guid
 
 ## Waiting on Tyler
 
-- **#17 (TYLER), next**: first Artisan connection and a 1-hour session (the board is ready).
+- **#17 (TYLER), when convenient**: the 1-hour Artisan run and a laptop-sleep check (setup, unplug and
+  power-cut checks already passed). Can be done as part of #27's soak instead.
 - **#53 (TYLER), not urgent**: the rest of the menu walk-through (save, flip, offset, restart prompt,
   diagnostics, factory reset; steps 1–6's basics already passed), about 15 min.
 
 ## Known issues / notes
 
-- Nothing has run on real hardware yet. Which screen, which temperature chip, and whether the probe
-  tip is grounded stay unconfirmed until #3. The firmware defaults to the MAX31855, not grounded.
+- Hardware identified 2026-12-03 (#3): MAX31855, SSD1306 at 0x3C, polarity correct. Grounded probe
+  untested (no faults seen); the default (not grounded) stays.
 - The thermocouple chip is now chosen at runtime (settings menu, D-012), so CI compiles both chip
   paths in every build. The Kconfig chip option only sets the factory default.
 - Codex hit its 5-hour cap on 2026-11-24; Gemini did the reviews for #24 and #23 instead. Long Gemini

@@ -1,6 +1,6 @@
 # CoffeeProbe Setup Guide for Artisan
 
-> **Draft.** The Artisan menu names below come from Artisan's source code and haven't been checked on a real screen yet. They'll be checked, and screenshots added, during the first Artisan session (#17).
+> Checked on a real probe with Artisan 4.2.0 on a Mac (December 2026). Windows menus should be the same; the Wi-Fi steps differ (Part 1).
 
 ## What you need
 
@@ -42,7 +42,6 @@ If the laptop jumps to another known Wi-Fi during a roast, Artisan loses the tem
 5. Open each other network.
 6. Turn off **Connect automatically when in range**.
 
-<!-- TODO screenshot: Wi-Fi settings (#17) -->
 
 ---
 
@@ -51,6 +50,9 @@ If the laptop jumps to another known Wi-Fi during a roast, Artisan loses the tem
 You only need to complete these steps once on each laptop.
 
 ### Choose the device
+
+![The Config menu](img/config-menu.png)
+
 1. Click menu **Config**.
 2. Click **Device…**.
 3. In the window, pick **Meter**.
@@ -59,7 +61,9 @@ You only need to complete these steps once on each laptop.
 
 *(Artisan may then say "Now, choose Modbus serial port or IP address"; that's expected — the next step does that.)*
 
-<!-- TODO screenshot: Device selection (#17) -->
+The window should look like this (the **ET/BT** tab, **Meter** chosen, **MODBUS** in the list). Leave everything else as it is.
+
+![Device Assignment with Meter and MODBUS chosen](img/device.png)
 
 ### Enter connection settings
 1. Click menu **Config**.
@@ -79,7 +83,9 @@ You only need to complete these steps once on each laptop.
 15. Leave the other inputs empty.
 16. Click **OK**.
 
-<!-- TODO screenshot: Port and MODBUS settings (#17) -->
+Before you click **OK** it should look like this. **Type**, **Host** and **Port** are along the bottom; **Input 1** is the first column. The **Serial** settings on the left don't matter.
+
+![MODBUS tab with TCP, 192.168.4.1, port 502 and Input 1 filled in](img/port-modbus.png)
 
 ### Set sampling speed
 1. Click menu **Config**.
@@ -87,7 +93,6 @@ You only need to complete these steps once on each laptop.
 3. Set the interval to **2** seconds.
 4. Click **OK**.
 
-<!-- TODO screenshot: Sampling settings (#17) -->
 
 ---
 
@@ -113,9 +118,9 @@ You only need to complete these steps once on each laptop.
 
 | Problem | What to do |
 |---|---|
-| **BT** shows **-1** | The probe cannot give a trustworthy reading (probe unplugged, loose plug, or broken wire). Check the probe's plug. It comes back by itself within a couple of seconds after the plug is good again; no clicks needed. |
+| **BT** shows **-1** (the curve drops to the bottom) | The probe cannot give a trustworthy reading (probe unplugged, loose plug, broken wire, or the probe lost power for a moment). Check the probe's plug and its USB power. The temperature comes back by itself within a few seconds once it's fixed; keep roasting, no clicks needed. |
+| **ET** always shows **-1** | Normal. The probe measures bean temperature (**BT**) only. |
 | No number at all / Artisan shows an error | Check the laptop is still on the **CoffeeProbe-** Wi-Fi (and the probe has power). Artisan reconnects by itself once the Wi-Fi is back; if it doesn't within ~10 seconds, click **OFF** then **ON**. |
-| The temperature shows on the **ET** line instead of **BT** *(to be confirmed)* | Menu **Config** → **Curves…** → **Filters** tab → tick **ET<->BT**, then click **OK**. |
 | The number falls when the probe tip gets hotter | The probe's two wires are swapped at the probe board (common with cheap probes, where red is often the minus wire). Ask whoever looks after the probe to swap them. |
 | Can't find the **CoffeeProbe-** Wi-Fi | Unplug the probe's power, wait 5 seconds, plug it back in, and wait 10 seconds. |
 

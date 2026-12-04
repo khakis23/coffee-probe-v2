@@ -17,7 +17,7 @@ All notable changes. Each release lists what changed for the probe, in plain wor
 - Check USB cable/power warning and lower Wi-Fi power after repeated power dips, clearing by itself (#25)
 - Restarts itself after a freeze or crash (#6, #25)
 - Screen burn-in protection: one-pixel shift every 3 minutes, idle screens dim after 10 minutes (#20)
-- Artisan setup guide and staff quick-start card, drafts (#17, #28)
+- Artisan setup guide, checked against Artisan 4.2.0 with screenshots (#17); staff quick-start card draft (#28)
 
 ### Under the hood
 
