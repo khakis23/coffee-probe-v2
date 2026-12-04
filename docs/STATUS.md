@@ -21,7 +21,14 @@ Tuesday as planned, so all hardware checks are queued for when he can.
 
 **2026-12-03: one button and a knob instead of four buttons** (Tyler's request, D-014). Hold the button
 to open the menu; turn the knob to choose, tap to select or save, hold to go back. The wiring diagram
-for the whole probe (screen, thermocouple chip, button, knob) is `docs/wiring.html`; Tyler is wiring now.
+for the whole probe (screen, thermocouple chip, button, knob) is `docs/wiring.html`.
+
+**2026-12-03 evening: the board is wired and plugged in, and the first hardware checks passed** (#3, closed).
+It has a MAX31855 chip and an SSD1306 screen (both the firmware defaults), the probe wires are the right
+way round, and the real firmware (built with IDF v6.0.3) boots cleanly, runs its Wi-Fi network and reads
+the room temperature 4×/s. Tyler checked the button and knob: menu opens, knob moves down the list
+clockwise with no flicker, edits and cancel work. The board is still plugged into the Mac with the app
+firmware on it.
 
 ## MVP plan (D-008)
 
@@ -85,7 +92,9 @@ Earlier merges (#33–#42, 2026-11-21) are in the git log.
 The MVP code is complete. Until the board is wired, post-MVP work that needs no hardware (item 3).
 
 1. When the board is plugged in, one batch of hardware checks (`device` skill, then `tyler-test`):
-   - flash the diagnostics firmware and finish #3's analysis (which chip, which screen)
+   - ~~flash the diagnostics firmware and finish #3's analysis~~ done 2026-12-03: MAX31855, SSD1306 at
+     0x3C, polarity correct, grounded probe untested (no faults seen). Board on `/dev/cu.usbmodem2101`,
+     app firmware ec7f21b (IDF v6.0.3) flashed
    - #14: SSID visible, the Mac joins, no captive-portal sheet
    - #12: the 1 Hz `BT ... F, 4 samples/s` log line, unplug → fault within 1 s → replug recovers
    - #16: `tools/modbus_poll.py` reads live °F, kill a client mid-connection, `--clients 5` eviction
@@ -124,11 +133,9 @@ temperature only. The enclosure is Tyler's; this project delivers firmware, guid
 
 ## Waiting on Tyler
 
-- **#3 (TYLER), in progress**: wire the DevKit, thermocouple chip, screen, button and knob following
-  `docs/wiring.html` (about 45 min), then leave it plugged into the Mac. Everything hardware-related
-  depends on it.
-- **#53 (TYLER), not urgent**: walk through the settings menu with the button and knob, and factory
-  reset (about 20 min).
+- **#17 (TYLER), next**: first Artisan connection and a 1-hour session (the board is ready).
+- **#53 (TYLER), not urgent**: the rest of the menu walk-through (save, flip, offset, restart prompt,
+  diagnostics, factory reset; steps 1–6's basics already passed), about 15 min.
 
 ## Known issues / notes
 
