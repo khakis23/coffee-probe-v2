@@ -7,7 +7,7 @@
 #include <optional>
 
 #include "board/board.hpp"
-#include "buttons/buttons.hpp"
+#include "controls/controls.hpp"
 #include "core/boot_record.hpp"
 #include "core/burn_in.hpp"
 #include "core/menu.hpp"
@@ -177,15 +177,13 @@ void net_step() {
     });
 }
 
-// The UI task runs every 10 ms for the buttons (the debouncer needs 10 ms polls) and redraws
+// The UI task runs every 10 ms for the controls (the debouncer needs 10 ms polls) and redraws
 // every 100 ms, or at once after a press so the menu feels immediate.
 constexpr uint32_t kUiPeriodMs = 10;
 constexpr uint32_t kRenderPeriodMs = 100;
 
 void ui_init() {
-    if (const esp_err_t error = buttons::init(); error != ESP_OK) {
-        ESP_LOGW(kTag, "Button setup failed: %s", esp_err_to_name(error));
-    }
+    (void)controls::init();  // Logs its own errors; the temperature screens work without it.
     display::configure(boot_settings.brightness, boot_settings.display_flip);
     // The driver logs the error and rate-limits its warnings across retries.
     if (display::init() != ESP_OK) {
@@ -233,13 +231,25 @@ void ui_step() {
     static bool rendered = false;
 
     auto now_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000);
-    core::menu::Press presses[buttons::kButtons];
-    const int count = buttons::poll(now_ms, presses);
-    for (int i = 0; i < count; ++i) {
-        carry_out(menu.handle(presses[i], now_ms), menu);
+    static core::KnobMotion knob_motion;
+    const controls::Input input = controls::poll(now_ms);
+    const core::menu::Mode mode_before = menu.mode();
+    const core::menu::Item cursor_before = menu.cursor();
+    const core::Settings draft_before = menu.draft();
+    bool knob_turned = false;
+    if (input.knob) {
+        menu.knob(*input.knob, now_ms);
+        knob_turned = knob_motion.update(*input.knob);
+    }
+    if (input.press) {
+        carry_out(menu.handle(*input.press, now_ms), menu);
     }
     menu.tick(now_ms);
-    if (rendered && count == 0 && now_ms - last_render_ms < kRenderPeriodMs) {
+    // Redraw at once when the knob changed what the menu shows, so turning it feels immediate.
+    const bool changed = input.press.has_value() || menu.mode() != mode_before ||
+                         menu.cursor() != cursor_before || menu.draft() != draft_before ||
+                         knob_turned;
+    if (rendered && !changed && now_ms - last_render_ms < kRenderPeriodMs) {
         return;
     }
 
@@ -268,7 +278,7 @@ void ui_step() {
     }
     // A warning on screen counts as activity, so the overheat banner or the power warning never
     // appears at the dimmed contrast.
-    const bool activity = count > 0 || buttons::any_down() ||
+    const bool activity = changed || controls::button_down() ||
                           snapshot.thermal != core::ThermalLevel::Normal || snapshot.power_warning;
     const bool dim = dimmer.update(screen, activity, now_ms);
     const core::Settings& settings = menu.settings();

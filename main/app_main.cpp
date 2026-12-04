@@ -4,7 +4,7 @@
 #include <cstdlib>
 
 #include "board/board.hpp"
-#include "buttons/buttons.hpp"
+#include "controls/controls.hpp"
 #include "core/menu.hpp"
 #include "core/ui.hpp"
 #include "display/display.hpp"
@@ -63,28 +63,25 @@ void log_chip_info() {
     ESP_LOGI(kTag, "Reset reason: %d", static_cast<int>(esp_reset_reason()));
 }
 
-// OK held from power-on for 5 s resets the settings (#23), with a countdown on the screen.
-// Returns at once when OK isn't down, so a normal boot isn't slowed. Runs before the tasks
-// start, so nothing else uses the buttons or the display yet. Bounded: the hold resolves
+// The button held from power-on for 5 s resets the settings (#23), with a countdown on the
+// screen. Returns at once when it isn't down, so a normal boot isn't slowed. Runs before the
+// tasks start, so nothing else uses the controls or the display yet. Bounded: the hold resolves
 // within kBootResetHoldMs, and every display call has its own time budget.
 bool factory_reset_held() {
-    if (const esp_err_t error = buttons::init(); error != ESP_OK) {
-        ESP_LOGW(kTag, "Button setup failed: %s", esp_err_to_name(error));
+    (void)controls::init();  // Logs its own errors; a button that failed setup never reads down.
+    if (!controls::button_raw_down()) {
         return false;
     }
-    if (!buttons::ok_down()) {
-        return false;
-    }
-    ESP_LOGW(kTag, "OK held at power-on: factory reset in 5 s unless released");
+    ESP_LOGW(kTag, "Button held at power-on: factory reset in 5 s unless released");
     (void)display::init();  // Logs its own errors; the countdown is a courtesy.
     core::menu::BootResetHold hold;
     core::Framebuffer frame;
     TickType_t wake = xTaskGetTickCount();
     while (true) {
         const auto now_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000);
-        const auto result = hold.update(buttons::ok_down(), now_ms);
+        const auto result = hold.update(controls::button_raw_down(), now_ms);
         if (result == core::menu::BootHold::Released) {
-            ESP_LOGI(kTag, "OK released: no factory reset");
+            ESP_LOGI(kTag, "Button released: no factory reset");
             return false;
         }
         core::ui::render_boot_reset(result, hold.seconds_left(), frame);

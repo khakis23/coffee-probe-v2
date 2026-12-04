@@ -1,6 +1,6 @@
 // The settings menu's pages (#23). Full screen, small text, the same layout on every page:
-// a title on row 0, a divider on row 9, content below. Every page says which button does what,
-// so staff can use it without a manual.
+// a title on row 0, a divider on row 9, content below. Every page that takes a choice says what
+// the knob and the button do, so staff can use it without a manual (D-014).
 
 #include <algorithm>
 #include <cstdio>
@@ -60,35 +60,68 @@ void draw_list(const Menu& m, Fb& fb) {
 
 // ---- Editor --------------------------------------------------------------------------------
 
-void draw_edit(const Menu& m, Fb& fb) {
-    title(fb, menu::label(m.cursor()));
-    char buf[12];
-    const std::string_view value = menu::value_text(m.cursor(), m.draft(), buf);
-    centered(fb, 16, value, {}, 2);  // Rows 16..29.
-    if (m.draft() != m.settings()) {
-        // A small mark that the shown value is not saved yet.
-        centered(fb, 32, "(not saved)");
+// Where the value sits in the knob's range: a track with a marker, so staff see that turning
+// the knob moves it. Rows 34..38.
+void position_bar(Fb& fb, uint8_t index, uint8_t count) {
+    constexpr int kX = 14;
+    constexpr int kW = Fb::kWidth - 2 * kX;
+    constexpr int kMarkW = 5;
+    fb.hline(kX, 36, kW);
+    if (count < 2) {
+        return;
     }
-    centered(fb, 43, m.cursor() == Item::Offset ? "UP/DOWN, hold = 1 F" : "UP/DOWN to change");
-    centered(fb, 54, "OK save  BACK cancel");
+    const int travel = kW - kMarkW;
+    const int x = kX + (travel * std::min<int>(index, count - 1) + (count - 1) / 2) / (count - 1);
+    fb.fill_rect(x, 34, kMarkW, 5);
+}
+
+void draw_edit(const Menu& m, Fb& fb) {
+    const Item item = m.cursor();
+    const bool changed = m.draft() != m.settings();
+    title(fb, menu::label(item));
+    char buf[12];
+    const std::string_view value = menu::value_text(item, m.draft(), buf);
+    centered(fb, 14, value, {}, 2);  // Rows 14..27.
+    position_bar(fb, menu::choice_index(item, m.draft()), menu::choice_count(item));
+    // Once the value differs, a note that it isn't kept yet replaces the knob hint.
+    centered(fb, 44, changed ? "(not saved)" : "Turn knob to change");
+    centered(fb, 55, "Tap=save Hold=cancel");
 }
 
 // ---- Prompts -------------------------------------------------------------------------------
 
-void draw_restart_prompt(Fb& fb) {
-    title(fb, "SAVED");
-    centered(fb, 14, "Restart to apply");
-    centered(fb, 24, "this change?");
-    centered(fb, 40, "Hold OK: restart");
-    centered(fb, 52, "BACK: next power-on");
+// Two choices side by side, the chosen one lit: left = the safe one (knob counter-clockwise).
+void choice_pair(Fb& fb, std::string_view safe, std::string_view act, bool act_chosen) {
+    constexpr int kY = 35;
+    constexpr int kH = 11;
+    constexpr int kHalf = Fb::kWidth / 2;
+    const std::string_view names[2] = {safe, act};
+    for (int i = 0; i < 2; ++i) {
+        const bool lit = (i == 1) == act_chosen;
+        const int x0 = i * kHalf + 4;
+        const int w = kHalf - 8;
+        if (lit) {
+            fb.fill_rect(x0, kY - 2, w, kH);
+        }
+        const int tx = x0 + (w - Fb::text_width(names[i])) / 2;
+        fb.text(tx, kY, names[i], 1, !lit);
+    }
 }
 
-void draw_confirm_reset(Fb& fb) {
+void draw_restart_prompt(const Menu& m, Fb& fb) {
+    title(fb, "SAVED");
+    centered(fb, 13, "Restart to apply");
+    centered(fb, 23, "this change?");
+    choice_pair(fb, "Later", "Restart", m.action_chosen());
+    centered(fb, 55, "Turn knob, then tap");
+}
+
+void draw_confirm_reset(const Menu& m, Fb& fb) {
     title(fb, "FACTORY RESET");
-    centered(fb, 14, "All settings go back");
-    centered(fb, 24, "to how they shipped.");
-    centered(fb, 40, "Hold OK: reset");
-    centered(fb, 52, "BACK: keep settings");
+    centered(fb, 13, "All settings go back");
+    centered(fb, 23, "to how they shipped.");
+    choice_pair(fb, "Keep", "Reset", m.action_chosen());
+    centered(fb, 55, "Turn knob, then tap");
 }
 
 // ---- Diagnostics ---------------------------------------------------------------------------
@@ -208,10 +241,10 @@ void draw_menu(const Inputs& in, Framebuffer& fb) {
             draw_diagnostics(in, m, fb);
             break;
         case Mode::ConfirmReset:
-            draw_confirm_reset(fb);
+            draw_confirm_reset(m, fb);
             break;
         case Mode::RestartPrompt:
-            draw_restart_prompt(fb);
+            draw_restart_prompt(m, fb);
             break;
         case Mode::Closed:
             break;
@@ -232,7 +265,7 @@ void render_boot_reset(menu::BootHold hold, uint8_t seconds_left, Framebuffer& f
         centered(fb, 34, "Starting...");
         return;
     }
-    centered(fb, 13, "Keep holding OK");
+    centered(fb, 13, "Keep holding button");
     const char digit[2] = {static_cast<char>('0' + std::min<int>(seconds_left, 9)), '\0'};
     centered(fb, 25, std::string_view{digit, 1}, {}, 3);  // Rows 25..45.
     centered(fb, 54, "Let go to cancel");

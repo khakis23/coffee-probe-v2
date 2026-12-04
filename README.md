@@ -1,6 +1,6 @@
 # CoffeeProbe
 
-Wireless K-type thermocouple probe for coffee roasting. An ESP32-C3 reads a MAX31855/MAX6675 and streams temperature to [Artisan](https://artisan-scope.org/) with no router and no extra software on the roaster's computer. A small OLED and four buttons handle status and settings.
+Wireless K-type thermocouple probe for coffee roasting. An ESP32-C3 reads a MAX31855/MAX6675 and streams temperature to [Artisan](https://artisan-scope.org/) with no router and no extra software on the roaster's computer. A small OLED, one button and a knob handle status and settings.
 
 - Requirements: [`ideas.md`](ideas.md)
 - Architecture & plan: [`docs/architecture.md`](docs/architecture.md)
@@ -33,5 +33,5 @@ In CLion, add `-DPROBE_BOARD=generic` (or `xiao`) to the CMake options. Details 
 ### Code layout
 
 `main/app_main.cpp` only wires things together; the code lives in `components/` (`core`, `board`,
-`thermocouple`, `display`, `buttons`, `net`, `storage`, `health`). Each has a short README, and
+`thermocouple`, `display`, `controls`, `net`, `storage`, `health`). Each has a short README, and
 [`docs/architecture.md`](docs/architecture.md) → *Code layout* has the overview.

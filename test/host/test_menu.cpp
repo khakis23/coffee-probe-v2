@@ -7,33 +7,48 @@
 
 using core::ButtonEvent;
 using core::Framebuffer;
+using core::kKnobMax;
 using core::Settings;
 using core::TcChip;
 namespace menu = core::menu;
 namespace ui = core::ui;
 using menu::Action;
-using menu::Button;
 using menu::Item;
 using menu::Menu;
 using menu::Mode;
 
 namespace {
 
-constexpr menu::Press kUp{Button::Up, ButtonEvent::Short};
-constexpr menu::Press kDown{Button::Down, ButtonEvent::Short};
-constexpr menu::Press kUpLong{Button::Up, ButtonEvent::Long};
-constexpr menu::Press kDownLong{Button::Down, ButtonEvent::Long};
-constexpr menu::Press kOk{Button::Ok, ButtonEvent::Short};
-constexpr menu::Press kOkLong{Button::Ok, ButtonEvent::Long};
-constexpr menu::Press kBack{Button::Back, ButtonEvent::Short};
+constexpr ButtonEvent kTap = ButtonEvent::Short;
+constexpr ButtonEvent kHold = ButtonEvent::Long;
 
-// Opens the menu and moves the cursor to item.
+// The middle of zone `zone` of `zones` on the knob's 0..1000 travel.
+uint16_t centre(int zone, int zones) {
+    return static_cast<uint16_t>((2 * zone + 1) * (kKnobMax + 1) / (2 * zones));
+}
+
+// Turns the knob so it points at zone `zone` of `zones`: first to the far end (well past the
+// pickup distance from anywhere near the target), then to the target.
+void turn_to(Menu& m, int zone, int zones, uint32_t now = 0) {
+    const uint16_t target = centre(zone, zones);
+    m.knob(target < kKnobMax / 2 ? kKnobMax : 0, now);
+    m.knob(target, now);
+}
+
+// Opens the menu (knob resting in the middle) and moves the cursor to item.
 void open_at(Menu& m, Item item, uint32_t now = 0) {
-    REQUIRE(m.handle(kOkLong, now) == Action::None);
+    m.knob(kKnobMax / 2, now);
+    REQUIRE(m.handle(kHold, now) == Action::None);
     REQUIRE(m.mode() == Mode::List);
-    while (m.cursor() != item) {
-        m.handle(kDown, now);
-    }
+    turn_to(m, static_cast<int>(item), menu::kItemCount, now);
+    REQUIRE(m.cursor() == item);
+}
+
+// Opens item's editor.
+void edit(Menu& m, Item item) {
+    open_at(m, item);
+    m.handle(kTap, 0);
+    REQUIRE(m.mode() == Mode::Edit);
 }
 
 std::string text(Item item, const Settings& s) {
@@ -43,79 +58,111 @@ std::string text(Item item, const Settings& s) {
 
 }  // namespace
 
-TEST_CASE("menu: only a long OK opens it") {
+TEST_CASE("menu: only a hold opens it; the knob does nothing while closed") {
     Menu m{Settings{}};
-    for (const auto p : {kUp, kDown, kOk, kBack, kUpLong, kDownLong,
-                         menu::Press{Button::Back, ButtonEvent::Long}}) {
-        CHECK(m.handle(p, 0) == Action::None);
+    CHECK(m.handle(kTap, 0) == Action::None);
+    CHECK(m.mode() == Mode::Closed);
+    for (uint16_t p : {0, 1000, 300, 900}) {
+        m.knob(p, 0);
         CHECK(m.mode() == Mode::Closed);
     }
-    CHECK(m.handle(kOkLong, 0) == Action::None);
+    CHECK(m.draft() == Settings{});
+    CHECK(m.handle(kHold, 0) == Action::None);
     CHECK(m.mode() == Mode::List);
     CHECK(m.cursor() == Item::TcChip);
 }
 
-TEST_CASE("menu: list moves and wraps, BACK closes") {
+TEST_CASE("menu: the knob picks up only after a real turn") {
     Menu m{Settings{}};
-    open_at(m, Item::TcChip);
-    m.handle(kUp, 0);
-    CHECK(m.cursor() == Item::FactoryReset);
-    m.handle(kDown, 0);
+    m.knob(560, 0);
+    m.handle(kHold, 0);
+    CHECK(m.cursor() == Item::TcChip);  // Where the knob points (row 6) isn't taken yet.
+    m.knob(560 + core::kKnobPickup - 1, 0);
+    m.knob(560 - core::kKnobPickup + 1, 0);
     CHECK(m.cursor() == Item::TcChip);
-    for (int i = 0; i < menu::kItemCount; ++i) {
-        CHECK(static_cast<int>(m.cursor()) == i);
-        m.handle(kDown, 0);
-    }
+    m.knob(600, 0);  // 600 * 11 / 1001 = 6.
+    CHECK(m.cursor() == Item::Flip);
+    m.knob(580, 0);  // Once picked up, small turns count.
+    CHECK(m.cursor() == Item::Flip);
+    m.knob(530, 0);  // 530 * 11 / 1001 = 5; row 6 starts at 546, minus the 12 margin = 534.
+    CHECK(m.cursor() == Item::Brightness);
+}
+
+TEST_CASE("menu: a knob never read before is anchored at its first reading") {
+    Menu m{Settings{}};
+    m.handle(kHold, 0);
+    m.knob(1000, 0);
     CHECK(m.cursor() == Item::TcChip);
-    m.handle(kBack, 0);
+    m.knob(900, 0);
+    CHECK(m.cursor() == static_cast<Item>(900 * 11 / 1001));
+}
+
+TEST_CASE("menu: the knob's ends are the list's ends; hold or Exit closes") {
+    Menu m{Settings{}};
+    open_at(m, Item::Exit);
+    m.knob(0, 0);
+    CHECK(m.cursor() == Item::TcChip);
+    m.knob(1000, 0);
+    CHECK(m.cursor() == Item::Exit);
+    CHECK(m.handle(kTap, 0) == Action::None);
+    CHECK(m.mode() == Mode::Closed);
+
+    open_at(m, Item::Offset);
+    CHECK(m.handle(kHold, 0) == Action::None);
     CHECK(m.mode() == Mode::Closed);
 }
 
 TEST_CASE("menu: reopening starts at the top with the saved values") {
     Menu m{Settings{}};
-    open_at(m, Item::Brightness);
-    m.handle(kOk, 0);
-    m.handle(kDown, 0);  // Unsaved change.
+    edit(m, Item::Brightness);
+    turn_to(m, 0, 4);  // Unsaved change.
     m.close();
     CHECK(m.mode() == Mode::Closed);
     CHECK(m.draft() == m.settings());
-    m.handle(kOkLong, 0);
+    m.handle(kHold, 0);
     CHECK(m.cursor() == Item::TcChip);
 }
 
-TEST_CASE("menu: OK on a setting opens its editor, BACK cancels the edit") {
+TEST_CASE("menu: opening an editor shows the saved value until the knob turns") {
+    Settings start{};
+    start.brightness = 1;
+    Menu m{start};
+    edit(m, Item::Brightness);  // The knob points at zone 5 of 11 = 4 of 4: "High".
+    CHECK(m.draft() == start);
+    turn_to(m, 3, 4);
+    CHECK(m.draft().brightness == 3);
+    CHECK(m.settings().brightness == 1);
+}
+
+TEST_CASE("menu: hold cancels an edit") {
     Settings start{};
     Menu m{start};
-    open_at(m, Item::Flip);
-    m.handle(kOk, 0);
-    CHECK(m.mode() == Mode::Edit);
-    m.handle(kUp, 0);
+    edit(m, Item::Flip);
+    turn_to(m, 1, 2);
     CHECK(m.draft().display_flip);
-    CHECK_FALSE(m.settings().display_flip);
-    CHECK(m.handle(kBack, 0) == Action::None);
+    CHECK(m.handle(kHold, 0) == Action::None);
     CHECK(m.mode() == Mode::List);
+    CHECK(m.cursor() == Item::Flip);
     CHECK(m.settings() == start);
     CHECK(m.draft() == start);
 }
 
-TEST_CASE("menu: OK with nothing changed writes nothing") {
+TEST_CASE("menu: a tap with nothing changed writes nothing") {
     Menu m{Settings{}};
-    open_at(m, Item::Channel);
-    m.handle(kOk, 0);
-    m.handle(kUp, 0);
-    m.handle(kDown, 0);  // Back where it started.
-    CHECK(m.handle(kOk, 0) == Action::None);
+    edit(m, Item::Channel);
+    turn_to(m, 2, 3);
+    turn_to(m, 1, 3);  // Back to 6.
+    CHECK(m.handle(kTap, 0) == Action::None);
     CHECK(m.mode() == Mode::List);
 }
 
 TEST_CASE("menu: saving a live setting returns Save and goes back to the list") {
     Menu m{Settings{}};
-    open_at(m, Item::Offset);
-    m.handle(kOk, 0);
-    m.handle(kUp, 0);
-    CHECK(m.handle(kOk, 0) == Action::Save);
+    edit(m, Item::Offset);
+    turn_to(m, 23, 41);  // -10.0 + 23 * 0.5 = +1.5 F
+    CHECK(m.handle(kTap, 0) == Action::Save);
     CHECK(m.mode() == Mode::List);
-    CHECK(m.settings().offset_deci_f == 1);
+    CHECK(m.settings().offset_deci_f == 15);
     CHECK(m.cursor() == Item::Offset);
 }
 
@@ -123,31 +170,38 @@ TEST_CASE("menu: settings that need a restart ask for one") {
     for (const Item item : {Item::TcChip, Item::Grounded, Item::Channel, Item::TxPower}) {
         CAPTURE(static_cast<int>(item));
         CHECK(menu::needs_restart(item));
+        auto save_change = [item](Menu& m) {
+            edit(m, item);
+            turn_to(m, 0, menu::choice_count(item));
+            turn_to(m, menu::choice_count(item) - 1, menu::choice_count(item));
+            REQUIRE(m.draft() != m.settings());
+            REQUIRE(m.handle(kTap, 0) == Action::Save);
+            REQUIRE(m.mode() == Mode::RestartPrompt);
+        };
 
-        SUBCASE("a held OK restarts; a second tap doesn't") {
+        SUBCASE("Later is chosen until the knob picks Restart; a tap on Later keeps it saved") {
             Menu m{Settings{}};
-            open_at(m, item);
-            m.handle(kOk, 0);
-            m.handle(kUp, 0);
-            CHECK(m.handle(kOk, 0) == Action::Save);
-            CHECK(m.mode() == Mode::RestartPrompt);
-            CHECK(m.handle(kOk, 0) == Action::None);  // Review of #23: a double tap.
-            CHECK(m.handle(kUp, 0) == Action::None);
-            CHECK(m.mode() == Mode::RestartPrompt);
-            CHECK(m.handle(kOkLong, 0) == Action::Restart);
-            CHECK(m.mode() == Mode::Closed);
-        }
-        SUBCASE("BACK keeps the saved value for the next power-on") {
-            Menu m{Settings{}};
-            open_at(m, item);
-            m.handle(kOk, 0);
-            m.handle(kUp, 0);
-            CHECK(m.handle(kOk, 0) == Action::Save);
+            save_change(m);
+            CHECK_FALSE(m.action_chosen());
             const Settings saved = m.settings();
-            CHECK(saved != Settings{});
-            CHECK(m.handle(kBack, 0) == Action::None);
+            CHECK(m.handle(kTap, 0) == Action::None);  // Review of #23: a double tap.
             CHECK(m.mode() == Mode::List);
             CHECK(m.settings() == saved);
+        }
+        SUBCASE("the knob on Restart and a tap restarts") {
+            Menu m{Settings{}};
+            save_change(m);
+            turn_to(m, 1, 2);
+            CHECK(m.action_chosen());
+            CHECK(m.handle(kTap, 0) == Action::Restart);
+            CHECK(m.mode() == Mode::Closed);
+        }
+        SUBCASE("a hold goes back even with Restart chosen") {
+            Menu m{Settings{}};
+            save_change(m);
+            turn_to(m, 1, 2);
+            CHECK(m.handle(kHold, 0) == Action::None);
+            CHECK(m.mode() == Mode::List);
         }
     }
     for (const Item item : {Item::Offset, Item::Brightness, Item::Flip, Item::ShowPassword}) {
@@ -155,163 +209,174 @@ TEST_CASE("menu: settings that need a restart ask for one") {
     }
 }
 
+TEST_CASE("menu: the restart prompt ignores where the knob was left by the editor") {
+    Menu m{Settings{}};
+    edit(m, Item::Channel);
+    turn_to(m, 2, 3);  // Knob near the clockwise end, where "Restart" sits.
+    REQUIRE(m.handle(kTap, 0) == Action::Save);
+    REQUIRE(m.mode() == Mode::RestartPrompt);
+    CHECK_FALSE(m.action_chosen());
+    m.knob(centre(2, 3) + 10, 0);  // A nudge, less than the pickup distance.
+    CHECK_FALSE(m.action_chosen());
+}
+
 TEST_CASE("menu: every setting's editor") {
     Menu m{Settings{}};
-    auto edit = [&m](Item item) {
-        open_at(m, item);
-        m.handle(kOk, 0);
-        REQUIRE(m.mode() == Mode::Edit);
-    };
 
-    SUBCASE("probe chip toggles") {
-        edit(Item::TcChip);
-        m.handle(kUp, 0);
+    SUBCASE("probe chip") {
+        edit(m, Item::TcChip);
+        turn_to(m, 1, 2);
         CHECK(m.draft().tc_chip == TcChip::Max6675);
-        m.handle(kUp, 0);
+        turn_to(m, 0, 2);
         CHECK(m.draft().tc_chip == TcChip::Max31855);
-        m.handle(kDown, 0);
-        CHECK(m.draft().tc_chip == TcChip::Max6675);
     }
-    SUBCASE("booleans toggle") {
-        edit(Item::Grounded);
-        m.handle(kDown, 0);
+    SUBCASE("yes/no settings: counter-clockwise No, clockwise Yes") {
+        edit(m, Item::Grounded);
+        turn_to(m, 1, 2);
         CHECK(m.draft().grounded_probe);
-        m.handle(kBack, 0);
-        while (m.cursor() != Item::ShowPassword) m.handle(kDown, 0);
-        m.handle(kOk, 0);
-        m.handle(kUp, 0);
+        m.close();
+        edit(m, Item::ShowPassword);
+        turn_to(m, 0, 2);
         CHECK_FALSE(m.draft().show_password);
+        m.close();
+        edit(m, Item::Flip);
+        turn_to(m, 1, 2);
+        CHECK(m.draft().display_flip);
     }
-    SUBCASE("offset: 0.1 F per press, 1 F per hold, clamped to +-10 F") {
-        edit(Item::Offset);
-        m.handle(kUp, 0);
-        CHECK(m.draft().offset_deci_f == 1);
-        m.handle(kUpLong, 0);
-        CHECK(m.draft().offset_deci_f == 11);
-        m.handle(kDownLong, 0);
-        m.handle(kDownLong, 0);
-        m.handle(kDown, 0);
-        CHECK(m.draft().offset_deci_f == -10);
-        for (int i = 0; i < 20; ++i) m.handle(kUpLong, 0);
-        CHECK(m.draft().offset_deci_f == 100);
-        for (int i = 0; i < 30; ++i) m.handle(kDownLong, 0);
+    SUBCASE("offset: -10.0 to +10.0 F in 0.5 F steps") {
+        edit(m, Item::Offset);
+        m.knob(0, 0);
         CHECK(m.draft().offset_deci_f == -100);
+        m.knob(1000, 0);
+        CHECK(m.draft().offset_deci_f == 100);
+        turn_to(m, 20, 41);
+        CHECK(m.draft().offset_deci_f == 0);
+        turn_to(m, 19, 41);
+        CHECK(m.draft().offset_deci_f == -5);
     }
-    SUBCASE("channel cycles 1, 6, 11") {
-        edit(Item::Channel);
+    SUBCASE("channel 1, 6, 11") {
+        edit(m, Item::Channel);
         CHECK(m.draft().wifi_channel == 6);
-        m.handle(kUp, 0);
-        CHECK(m.draft().wifi_channel == 11);
-        m.handle(kUp, 0);
+        turn_to(m, 0, 3);
         CHECK(m.draft().wifi_channel == 1);
-        m.handle(kDown, 0);
+        turn_to(m, 2, 3);
         CHECK(m.draft().wifi_channel == 11);
     }
-    SUBCASE("Wi-Fi power cycles Auto, Low, Medium, High") {
-        edit(Item::TxPower);
+    SUBCASE("Wi-Fi power Auto, Low, Medium, High") {
+        edit(m, Item::TxPower);
         CHECK(text(Item::TxPower, m.draft()) == "Auto");
-        m.handle(kUp, 0);
+        turn_to(m, 1, 4);
         CHECK(m.draft().tx_power_qdbm == 32);
         CHECK(text(Item::TxPower, m.draft()) == "Low");
-        m.handle(kUp, 0);
+        turn_to(m, 2, 4);
         CHECK(text(Item::TxPower, m.draft()) == "Medium");
-        m.handle(kUp, 0);
+        turn_to(m, 3, 4);
         CHECK(m.draft().tx_power_qdbm == 78);
         CHECK(text(Item::TxPower, m.draft()) == "High");
-        m.handle(kUp, 0);
+        turn_to(m, 0, 4);
         CHECK(m.draft().tx_power_qdbm == 0);
-        m.handle(kDown, 0);
-        CHECK(m.draft().tx_power_qdbm == 78);
     }
-    SUBCASE("brightness 1..4, clamped") {
-        edit(Item::Brightness);
+    SUBCASE("brightness 1..4") {
+        edit(m, Item::Brightness);
         CHECK(m.draft().brightness == 3);
-        m.handle(kUp, 0);
-        CHECK(m.draft().brightness == 3);
-        for (int i = 0; i < 5; ++i) m.handle(kDown, 0);
+        m.knob(0, 0);
         CHECK(m.draft().brightness == 0);
         CHECK(text(Item::Brightness, m.draft()) == "1");
     }
-    SUBCASE("flip toggles") {
-        edit(Item::Flip);
-        m.handle(kUp, 0);
-        CHECK(m.draft().display_flip);
-    }
 }
 
-TEST_CASE("menu: a Wi-Fi power the menu doesn't offer steps to Auto") {
+TEST_CASE("menu: choice counts and positions") {
+    CHECK(menu::choice_count(Item::Offset) == 41);
+    CHECK(menu::choice_count(Item::Channel) == 3);
+    CHECK(menu::choice_count(Item::TxPower) == 4);
+    CHECK(menu::choice_count(Item::Brightness) == 4);
+    CHECK(menu::choice_count(Item::TcChip) == 2);
+    CHECK(menu::choice_count(Item::Diagnostics) == 0);
+    CHECK(menu::choice_count(Item::FactoryReset) == 0);
+    CHECK(menu::choice_count(Item::Exit) == 0);
+
     Settings s{};
-    s.tx_power_qdbm = 34;  // Valid for the settings model, not one of the menu's choices.
+    CHECK(menu::choice_index(Item::Offset, s) == 20);
+    s.offset_deci_f = 13;  // Nearest step +1.5 F: (13 + 100 + 2) / 5 = 23.
+    CHECK(menu::choice_index(Item::Offset, s) == 23);
+    s.offset_deci_f = -100;
+    CHECK(menu::choice_index(Item::Offset, s) == 0);
+    s.tx_power_qdbm = 34;  // Not offered; nearest is Low (32).
+    CHECK(menu::choice_index(Item::TxPower, s) == 1);
+    s.wifi_channel = 3;  // Nearest is 1.
+    CHECK(menu::choice_index(Item::Channel, s) == 0);
+    CHECK(menu::choice_index(Item::Brightness, s) == 3);
+}
+
+TEST_CASE("menu: a Wi-Fi power the menu doesn't offer shows as Custom until changed") {
+    Settings s{};
+    s.tx_power_qdbm = 34;
     CHECK(text(Item::TxPower, s) == "Custom");
     Menu m{s};
-    open_at(m, Item::TxPower);
-    m.handle(kOk, 0);
-    m.handle(kUp, 0);
+    edit(m, Item::TxPower);
+    CHECK(m.draft().tx_power_qdbm == 34);
+    turn_to(m, 0, 4);
     CHECK(m.draft().tx_power_qdbm == 0);
 }
 
-TEST_CASE("menu: a channel the menu doesn't offer steps to the first choice") {
-    Settings s{};
-    s.wifi_channel = 3;  // Not valid for settings either; the menu still never gets stuck.
-    Menu m{s};
-    open_at(m, Item::Channel);
-    m.handle(kOk, 0);
-    m.handle(kDown, 0);
-    CHECK(m.draft().wifi_channel == 1);
-}
-
-TEST_CASE("menu: diagnostics pages") {
+TEST_CASE("menu: diagnostics pages follow the knob; any press goes back") {
     Menu m{Settings{}};
     open_at(m, Item::Diagnostics);
-    CHECK(m.handle(kOk, 0) == Action::None);
+    CHECK(m.handle(kTap, 0) == Action::None);
     CHECK(m.mode() == Mode::Diagnostics);
     CHECK(m.diagnostics_page() == 0);
-    m.handle(kDown, 0);
+    turn_to(m, 1, 3);
     CHECK(m.diagnostics_page() == 1);
-    m.handle(kDown, 0);
+    turn_to(m, 2, 3);
     CHECK(m.diagnostics_page() == 2);
-    m.handle(kDown, 0);
-    CHECK(m.diagnostics_page() == 0);  // Wraps.
-    m.handle(kUp, 0);
-    CHECK(m.diagnostics_page() == 2);
-    m.handle(kUp, 0);
-    CHECK(m.diagnostics_page() == 1);
-    CHECK(m.mode() == Mode::Diagnostics);
-    for (const auto p : {kOk, kBack, kOkLong}) {
-        m.handle(p, 0);
+    turn_to(m, 0, 3);
+    CHECK(m.diagnostics_page() == 0);
+    for (const auto e : {kTap, kHold}) {
+        turn_to(m, 2, 3);
+        m.handle(e, 0);
         CHECK(m.mode() == Mode::List);
-        m.handle(kOk, 0);
+        CHECK(m.cursor() == Item::Diagnostics);
+        m.handle(kTap, 0);
         REQUIRE(m.mode() == Mode::Diagnostics);
         CHECK(m.diagnostics_page() == 0);  // Always opens on the first page.
-        m.handle(kDown, 0);
     }
 }
 
-TEST_CASE("menu: factory reset needs a long OK on its confirm page") {
+TEST_CASE("menu: factory reset needs the knob on Reset and a tap") {
     Menu m{Settings{}};
     open_at(m, Item::FactoryReset);
-    m.handle(kOk, 0);
+    m.handle(kTap, 0);
     CHECK(m.mode() == Mode::ConfirmReset);
-    CHECK(m.handle(kOk, 0) == Action::None);  // A tap does nothing: "Hold OK".
-    CHECK(m.mode() == Mode::ConfirmReset);
-    for (const auto p : {kUp, kDown, kBack}) {
-        CHECK(m.handle(p, 0) == Action::None);
-        CHECK(m.mode() == Mode::List);
-        m.handle(kOk, 0);
-        REQUIRE(m.mode() == Mode::ConfirmReset);
-    }
-    m.handle(kOk, 0);
-    CHECK(m.handle(kOkLong, 0) == Action::FactoryReset);
+    CHECK_FALSE(m.action_chosen());
+    CHECK(m.handle(kTap, 0) == Action::None);  // Keep is chosen: back to the list.
+    CHECK(m.mode() == Mode::List);
+
+    m.handle(kTap, 0);
+    REQUIRE(m.mode() == Mode::ConfirmReset);
+    turn_to(m, 1, 2);
+    CHECK(m.action_chosen());
+    CHECK(m.handle(kHold, 0) == Action::None);  // A hold always goes back.
+    CHECK(m.mode() == Mode::List);
+
+    m.handle(kTap, 0);
+    REQUIRE(m.mode() == Mode::ConfirmReset);
+    CHECK_FALSE(m.action_chosen());  // The choice doesn't carry over.
+    turn_to(m, 1, 2);
+    turn_to(m, 0, 2);
+    CHECK_FALSE(m.action_chosen());
+    turn_to(m, 1, 2);
+    CHECK(m.handle(kTap, 0) == Action::FactoryReset);
     CHECK(m.mode() == Mode::Closed);
 }
 
-TEST_CASE("menu: closes after 30 s without a press, dropping an unsaved edit") {
+TEST_CASE("menu: closes after 30 s without input, dropping an unsaved edit") {
     Menu m{Settings{}};
     open_at(m, Item::Brightness, 1000);
-    m.handle(kOk, 1000);
-    m.handle(kDown, 20'000);
+    m.handle(kTap, 1000);
+    turn_to(m, 1, 4, 20'000);  // A knob change counts as input.
     m.tick(20'000 + menu::kIdleCloseMs - 1);
-    CHECK(m.mode() == Mode::Edit);  // The press at 20 s restarted the count.
+    CHECK(m.mode() == Mode::Edit);
+    m.knob(centre(1, 4) + 3, 25'000);  // Jitter within the zone is not input.
     m.tick(20'000 + menu::kIdleCloseMs);
     CHECK(m.mode() == Mode::Closed);
     CHECK(m.settings().brightness == 3);
@@ -330,10 +395,10 @@ TEST_CASE("menu: idle close works across the millisecond clock wrapping") {
 
 TEST_CASE("menu: the restart prompt also closes when idle, without restarting") {
     Menu m{Settings{}};
-    open_at(m, Item::Channel);
-    m.handle(kOk, 0);
-    m.handle(kUp, 0);
-    REQUIRE(m.handle(kOk, 0) == Action::Save);
+    edit(m, Item::Channel);
+    turn_to(m, 2, 3);
+    REQUIRE(m.handle(kTap, 0) == Action::Save);
+    turn_to(m, 1, 2);
     m.tick(menu::kIdleCloseMs);
     CHECK(m.mode() == Mode::Closed);
     CHECK(m.settings().wifi_channel == 11);
@@ -359,6 +424,8 @@ TEST_CASE("menu: value text") {
     CHECK(text(Item::ShowPassword, s) == "Yes");
     CHECK(text(Item::Diagnostics, s).empty());
     CHECK(text(Item::FactoryReset, s).empty());
+    CHECK(text(Item::Exit, s).empty());
+    CHECK(menu::label(Item::Exit) == "Exit");
 }
 
 TEST_CASE("menu: every list row fits the screen with its widest value") {
@@ -377,7 +444,7 @@ TEST_CASE("menu: every list row fits the screen with its widest value") {
 
 // ---- Boot-time factory reset ---------------------------------------------------------------
 
-TEST_CASE("boot reset: OK not pressed boots normally") {
+TEST_CASE("boot reset: button not pressed boots normally") {
     menu::BootResetHold h;
     CHECK(h.update(false, 100) == menu::BootHold::Released);
     CHECK(h.update(true, 200) == menu::BootHold::Released);  // Stays released.
@@ -436,6 +503,12 @@ ui::Inputs live_inputs() {
     return in;
 }
 
+Framebuffer draw(const ui::Inputs& in) {
+    Framebuffer fb;
+    ui::render(in, fb);
+    return fb;
+}
+
 }  // namespace
 
 TEST_CASE("menu screen: shown while open, TooHot still beats it") {
@@ -443,7 +516,7 @@ TEST_CASE("menu screen: shown while open, TooHot still beats it") {
     ui::Inputs in = live_inputs();
     in.menu = &m;
     CHECK(ui::choose_screen(in) == ui::Screen::Live);
-    m.handle(kOkLong, 0);
+    m.handle(kHold, 0);
     CHECK(ui::choose_screen(in) == ui::Screen::Menu);
     in.state.thermal = core::ThermalLevel::Critical;
     CHECK(ui::choose_screen(in) == ui::Screen::TooHot);
@@ -453,47 +526,72 @@ TEST_CASE("menu screen: every page draws something different") {
     Menu m{Settings{}};
     ui::Inputs in = live_inputs();
     in.menu = &m;
-    Framebuffer live;
-    ui::render(in, live);
+    const Framebuffer live = draw(in);
 
-    m.handle(kOkLong, 0);
-    Framebuffer list;
-    ui::render(in, list);
+    m.knob(0, 0);
+    m.handle(kHold, 0);
+    const Framebuffer list = draw(in);
     CHECK(list != live);
     // The selected (first) row is a lit bar: its left margin pixel is on.
     CHECK(list.pixel(0, 12));
     CHECK_FALSE(list.pixel(0, 22));
 
-    m.handle(kDown, 0);
-    Framebuffer list2;
-    ui::render(in, list2);
+    m.knob(centre(1, menu::kItemCount), 0);
+    REQUIRE(m.cursor() == Item::Grounded);
+    const Framebuffer list2 = draw(in);
     CHECK(list2 != list);
     CHECK(list2.pixel(0, 22));
 
-    m.handle(kOk, 0);  // Grounded editor.
-    Framebuffer edit;
-    ui::render(in, edit);
-    m.handle(kUp, 0);
-    Framebuffer edited;
-    ui::render(in, edited);
-    CHECK(edited != edit);  // The value and the "(not saved)" note changed.
+    m.handle(kTap, 0);  // Grounded editor.
+    const Framebuffer edit_page = draw(in);
+    turn_to(m, 1, 2);
+    const Framebuffer edited = draw(in);
+    CHECK(edited != edit_page);  // The value, its marker and the "(not saved)" note changed.
 
-    m.handle(kOk, 0);
+    m.handle(kTap, 0);
     REQUIRE(m.mode() == Mode::RestartPrompt);
-    Framebuffer prompt;
-    ui::render(in, prompt);
+    const Framebuffer prompt = draw(in);
     CHECK(prompt != edited);
+    turn_to(m, 1, 2);
+    const Framebuffer prompt_restart = draw(in);
+    CHECK(prompt_restart != prompt);  // The lit choice moved.
+}
+
+TEST_CASE("menu screen: the editor's position marker follows the value") {
+    Menu m{Settings{}};
+    ui::Inputs in = live_inputs();
+    in.menu = &m;
+    edit(m, Item::Brightness);
+    m.knob(0, 0);
+    const Framebuffer low = draw(in);
+    CHECK(low.pixel(14, 34));  // Marker at the left end of the track (x 14..18, rows 34..38).
+    m.knob(1000, 0);
+    const Framebuffer high = draw(in);
+    CHECK_FALSE(high.pixel(14, 34));
+    CHECK(high.pixel(Framebuffer::kWidth - 14 - 1, 34));  // ...and at the right end.
+}
+
+TEST_CASE("menu screen: confirm page lights Keep, then Reset") {
+    Menu m{Settings{}};
+    ui::Inputs in = live_inputs();
+    in.menu = &m;
+    open_at(m, Item::FactoryReset);
+    m.handle(kTap, 0);
+    const Framebuffer keep = draw(in);
+    CHECK(keep.pixel(4, 33));        // Left box lit.
+    CHECK_FALSE(keep.pixel(68, 33));  // Right box dark.
+    turn_to(m, 1, 2);
+    const Framebuffer reset = draw(in);
+    CHECK_FALSE(reset.pixel(4, 33));
+    CHECK(reset.pixel(68, 33));
 }
 
 TEST_CASE("menu screen: the list scrolls to keep the cursor visible") {
     Menu m{Settings{}};
     ui::Inputs in = live_inputs();
     in.menu = &m;
-    m.handle(kOkLong, 0);
-    m.handle(kUp, 0);  // Last item.
-    REQUIRE(m.cursor() == Item::FactoryReset);
-    Framebuffer fb;
-    ui::render(in, fb);
+    open_at(m, Item::Exit);
+    const Framebuffer fb = draw(in);
     CHECK(fb.pixel(0, 52));  // Bottom row lit.
 }
 
@@ -506,31 +604,26 @@ TEST_CASE("menu screen: diagnostics handles missing temperatures and a long vers
     in.state.die = core::DeciC{525};
     in.state.uptime_s = 3 * 3600 + 7 * 60;
     open_at(m, Item::Diagnostics);
-    m.handle(kOk, 0);
-    Framebuffer fb;
-    ui::render(in, fb);
+    m.handle(kTap, 0);
+    const Framebuffer fb = draw(in);
     in.state.cold_junction = core::DeciC{300};
-    Framebuffer fb2;
-    ui::render(in, fb2);
+    const Framebuffer fb2 = draw(in);
     CHECK(fb != fb2);
 }
 
 TEST_CASE("top bar: password hidden when the setting is off") {
     ui::Inputs in = live_inputs();
     in.show_password = false;
-    Framebuffer name_phase;
-    Framebuffer password_phase;
     in.now_ms = 0;
     in.state.bt_updated_ms = 0;
-    ui::render(in, name_phase);
+    const Framebuffer name_phase = draw(in);
     in.now_ms = ui::kJoinAlternateMs;
     in.state.bt_updated_ms = ui::kJoinAlternateMs;
-    ui::render(in, password_phase);
+    const Framebuffer password_phase = draw(in);
     CHECK(name_phase == password_phase);
 
     in.show_password = true;
-    Framebuffer shown;
-    ui::render(in, shown);
+    const Framebuffer shown = draw(in);
     CHECK(shown != password_phase);
 }
 
@@ -550,67 +643,54 @@ TEST_CASE("diagnostics pages 2 and 3: restarts, crash record, address, memory") 
     ui::Inputs in = live_inputs();
     in.menu = &m;
     open_at(m, Item::Diagnostics);
-    m.handle(kOk, 0);
-    Framebuffer page1;
-    ui::render(in, page1);
-    m.handle(kDown, 0);
-    Framebuffer page2;
-    ui::render(in, page2);
+    m.handle(kTap, 0);
+    const Framebuffer page1 = draw(in);
+    turn_to(m, 1, 3);
+    const Framebuffer page2 = draw(in);
     CHECK(page2 != page1);
     in.state.reset_cause = core::ResetCause::Brownout;
     in.state.boots = 4;
     in.state.brownouts = 2;
     in.state.crashes = 1;
-    Framebuffer page2_counts;
-    ui::render(in, page2_counts);
+    const Framebuffer page2_counts = draw(in);
     CHECK(page2_counts != page2);
     in.state.crash_record = core::CrashRecord::Saved;
-    Framebuffer page2_record;
-    ui::render(in, page2_record);
+    const Framebuffer page2_record = draw(in);
     CHECK(page2_record != page2_counts);
     in.state.crash_record = core::CrashRecord::Damaged;
-    Framebuffer page2_damaged;
-    ui::render(in, page2_damaged);
+    const Framebuffer page2_damaged = draw(in);
     CHECK(page2_damaged != page2_record);
 
-    m.handle(kDown, 0);
-    Framebuffer unmeasured;
-    ui::render(in, unmeasured);
+    turn_to(m, 2, 3);
+    const Framebuffer unmeasured = draw(in);
     CHECK(unmeasured != page2_record);
     in.address = "192.168.4.1";
-    Framebuffer addressed;
-    ui::render(in, addressed);
+    const Framebuffer addressed = draw(in);
     in.state.modbus_clients = 2;
-    Framebuffer two_links;
-    ui::render(in, two_links);
+    const Framebuffer two_links = draw(in);
     CHECK(two_links != addressed);
     in.state.min_free_heap = 150 * 1024;
     in.state.min_stack_free = 1200;
-    Framebuffer measured;
-    ui::render(in, measured);
+    const Framebuffer measured = draw(in);
     CHECK(measured != unmeasured);
 }
 
 TEST_CASE("top bar: the power warning alternates with the connection line") {
     ui::Inputs in = live_inputs();
     in.state.power_warning = true;
-    Framebuffer even;
-    Framebuffer odd;
     in.now_ms = 0;
     in.state.bt_updated_ms = 0;
-    ui::render(in, even);
+    const Framebuffer even = draw(in);
     in.now_ms = ui::kJoinAlternateMs;
     in.state.bt_updated_ms = ui::kJoinAlternateMs;
-    ui::render(in, odd);
+    const Framebuffer odd = draw(in);
     CHECK(odd.pixel(0, 0));         // Lit bar on the warning phase.
     CHECK_FALSE(even.pixel(0, 0));  // The normal top line on the other phase.
 
     // Overheat beats it on both phases.
     in.state.thermal = core::ThermalLevel::Warn;
-    Framebuffer hot_odd;
-    ui::render(in, hot_odd);
+    const Framebuffer hot_odd = draw(in);
     in.state.power_warning = false;
-    Framebuffer hot_only;
-    ui::render(in, hot_only);
+    const Framebuffer hot_only = draw(in);
     CHECK(hot_odd == hot_only);
 }

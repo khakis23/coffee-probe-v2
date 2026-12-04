@@ -22,7 +22,7 @@ Rules for all C++ in `components/` and `main/`. Rules marked **(guard)** are che
   settings validation, menu state machine, Modbus codec, register map, thermal policy, debouncer.
   No IDF, FreeRTOS, driver or `sdkconfig.h` headers **(guard)**. No hidden clocks: pass time in as a
   parameter so tests can control it.
-- **Driver components** (`thermocouple`, `display`, `buttons`, `net`, `storage`, `health`): thin
+- **Driver components** (`thermocouple`, `display`, `controls`, `net`, `storage`, `health`): thin
   adapters between hardware/IDF and `core`. If a driver grows logic you'd want to test, move that
   logic into `core`.
 - **`main/app_main.cpp`**: wiring only. Init order, task creation, nothing else.

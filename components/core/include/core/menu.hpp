@@ -4,21 +4,21 @@
 #include <string_view>
 
 #include "core/button.hpp"
+#include "core/knob.hpp"
 #include "core/settings.hpp"
 
-// The settings menu (#23): a pure state machine driven by button events, so every path is
-// host-tested. The UI task feeds it presses and the clock, draws it (core::ui), and carries out
-// the Action it returns (save to NVS, restart, factory reset).
+// The settings menu (#23): a pure state machine driven by one button and a knob (D-014), so
+// every path is host-tested. The UI task feeds it the button's presses, the knob's position and
+// the clock, draws it (core::ui), and carries out the Action it returns (save to NVS, restart,
+// factory reset).
+//
+// The knob chooses (a row, a value, a page, Keep/Reset); a short press selects or saves; a long
+// press goes back or cancels. The knob is a potentiometer, so its position is absolute: on each
+// page it does nothing until it has been turned kKnobPickup ("pickup"), then whatever it points
+// at is chosen. Entering a page therefore never changes anything by itself.
 namespace core::menu {
 
-enum class Button : uint8_t { Up, Down, Ok, Back };
-
-struct Press {
-    Button button;
-    ButtonEvent event;
-};
-
-// In display order.
+// In display order: the knob's counter-clockwise end is the top of the list.
 enum class Item : uint8_t {
     TcChip,
     Grounded,
@@ -30,16 +30,17 @@ enum class Item : uint8_t {
     ShowPassword,
     Diagnostics,
     FactoryReset,
+    Exit,
 };
-inline constexpr uint8_t kItemCount = 10;
+inline constexpr uint8_t kItemCount = 11;
 
 enum class Mode : uint8_t {
-    Closed,         // Normal screens. Holding OK opens the menu.
-    List,           // The item list with a cursor.
-    Edit,           // One setting, full screen: UP/DOWN change it, OK saves, BACK cancels.
-    Diagnostics,    // Read-only, three pages: UP/DOWN switch pages, OK or BACK go back.
-    ConfirmReset,   // "Reset all settings?" Holding OK confirms; UP, DOWN or BACK go back.
-    RestartPrompt,  // A saved setting needs a restart. Holding OK restarts, BACK means later.
+    Closed,         // Normal screens. Holding the button opens the menu; the knob does nothing.
+    List,           // The item list with a cursor: knob moves it, press opens, hold closes.
+    Edit,           // One setting, full screen: knob changes it, press saves, hold cancels.
+    Diagnostics,    // Read-only, three pages: knob switches pages, any press goes back.
+    ConfirmReset,   // Keep / Reset, Keep chosen until the knob picks Reset. Press acts.
+    RestartPrompt,  // Later / Restart, Later chosen until the knob picks Restart. Press acts.
 };
 
 enum class Action : uint8_t {
@@ -49,16 +50,18 @@ enum class Action : uint8_t {
     FactoryReset,  // Erase the saved settings and restart.
 };
 
-// The menu closes by itself after this long without a press; an unsaved edit is dropped.
+// The menu closes by itself after this long without a press or a knob change; an unsaved edit
+// is dropped.
 inline constexpr uint32_t kIdleCloseMs = 30'000;
-// Offset steps: a short press moves 0.1 °F, a long press 1.0 °F.
-inline constexpr int16_t kOffsetStepShort = 1;
-inline constexpr int16_t kOffsetStepLong = 10;
-inline constexpr int16_t kOffsetLimit = 100;  // ±10.0 °F, the range settings accept.
+// Offset: -10.0 .. +10.0 F in 0.5 F steps, 41 knob positions (about 6 degrees each). Finer
+// steps would be too fiddly on a knob, and 0.5 F is about the chips' 0.25 C resolution.
+inline constexpr int16_t kOffsetStep = 5;
+inline constexpr int16_t kOffsetLimit = 100;  // +-10.0 F, the range settings accept.
 // Wi-Fi power choices in quarter-dBm; 0 lets the board choose. The net driver still caps the
 // value at the board's limit, so "High" on a board with a weak regulator stays safe.
 inline constexpr uint8_t kTxPowerChoices[] = {0, 32, 52, 78};  // Auto, 8, 13, 19.5 dBm.
 inline constexpr uint8_t kChannelChoices[] = {1, 6, 11};
+inline constexpr uint8_t kDiagnosticsPages = 3;
 
 // True for settings that only take effect after a restart (they configure Wi-Fi or the
 // thermocouple driver at boot).
@@ -67,13 +70,22 @@ std::string_view label(Item item);
 // The value as shown in the list and the editor, e.g. "MAX31855", "+1.5 F", "Auto".
 // Writes into buf when it needs formatting; the result is valid while buf lives.
 std::string_view value_text(Item item, const Settings& s, char (&buf)[12]);
+// How many knob positions the item's editor has (0 for Diagnostics, Factory reset and Exit).
+uint8_t choice_count(Item item);
+// Which of those positions the value is at, or the nearest one for a value the menu doesn't
+// offer (a channel or power from another firmware version). For the editor's position bar.
+uint8_t choice_index(Item item, const Settings& s);
 
 class Menu {
    public:
     explicit Menu(const Settings& saved) : saved_(saved), draft_(saved) {}
 
-    Action handle(Press press, uint32_t now_ms);
-    // Call regularly (every UI frame). Closes the menu after kIdleCloseMs without a press.
+    // A button press (short or long). Returns what the UI task must do.
+    Action handle(ButtonEvent event, uint32_t now_ms);
+    // The knob's filtered position (0..kKnobMax). Call every poll, also while closed, so the
+    // menu knows where the knob is when it opens.
+    void knob(uint16_t position, uint32_t now_ms);
+    // Call regularly (every UI frame). Closes the menu after kIdleCloseMs without input.
     void tick(uint32_t now_ms);
     // Closes without saving (e.g. the probe is about to sleep because it is too hot).
     void close();
@@ -82,43 +94,57 @@ class Menu {
     Item cursor() const { return cursor_; }
     // 0..2 while in Diagnostics (0 = for staff, 1 = restarts and power, 2 = address and memory).
     uint8_t diagnostics_page() const { return diagnostics_page_; }
+    // ConfirmReset / RestartPrompt: whether the knob has picked the action (Reset, Restart)
+    // rather than the safe choice (Keep, Later).
+    bool action_chosen() const { return action_chosen_; }
     // What is saved: after Action::Save this is what to persist and apply.
     const Settings& settings() const { return saved_; }
     // The value being edited (equal to settings() outside Edit).
     const Settings& draft() const { return draft_; }
 
    private:
-    Action handle_list(Press press);
-    Action handle_edit(Press press);
-    void step_draft(int direction, bool big);
+    void enter(Mode mode);
+    Action handle_list(ButtonEvent event);
+    Action handle_edit(ButtonEvent event);
+    uint8_t zone_count() const;
+    void choose(uint8_t zone);
 
     Settings saved_;
     Settings draft_;
     Mode mode_{Mode::Closed};
     Item cursor_{Item::TcChip};
-    uint32_t last_press_ms_{0};
+    uint32_t last_input_ms_{0};
     uint8_t diagnostics_page_{0};
+    bool action_chosen_{false};
+    // The knob: its last position, where it was when the page opened, whether it has been
+    // turned past kKnobPickup since, and the zone it last chose.
+    bool knob_seen_{false};
+    uint16_t knob_position_{0};
+    bool anchored_{false};
+    uint16_t knob_anchor_{0};
+    bool knob_live_{false};
+    uint8_t zone_{kNoZone};
 };
-inline constexpr uint8_t kDiagnosticsPages = 3;
 
-// Factory reset at power-on: OK held from boot for this long resets the settings. A way back
+
+// Factory reset at power-on: the button held from boot for this long resets the settings. A way back
 // from settings that make the probe hard to use (a flipped screen, the wrong chip).
 inline constexpr uint32_t kBootResetHoldMs = 5000;
-// OK must read released this long to cancel, so a contact glitch during the hold doesn't.
+// The button must read released this long to cancel, so a contact glitch during the hold doesn't.
 inline constexpr uint32_t kBootReleaseMs = 60;
 
 enum class BootHold : uint8_t {
-    Holding,   // OK is still down; keep showing the countdown.
-    Released,  // OK was let go (or never pressed): boot normally.
+    Holding,   // The button is still down; keep showing the countdown.
+    Released,  // The button was let go (or never pressed): boot normally.
     Reset,     // Held the whole time: erase the settings.
 };
 
 class BootResetHold {
    public:
-    // Call every poll (about every 20 ms) from the first moment of boot with the raw OK level.
-    // OK up at the first call releases at once; later, OK must stay up kBootReleaseMs to cancel.
+    // Call every poll (about every 20 ms) from the first moment of boot with the raw button level.
+    // Up at the first call releases at once; later, it must stay up kBootReleaseMs to cancel.
     // Once the result is Released or Reset it stays there.
-    BootHold update(bool ok_pressed, uint32_t now_ms);
+    BootHold update(bool pressed, uint32_t now_ms);
     // Whole seconds left for the on-screen countdown: 5, 4, 3, 2, 1.
     uint8_t seconds_left() const;
 
