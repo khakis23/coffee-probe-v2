@@ -209,6 +209,8 @@ void configure(uint8_t brightness, bool flip) {
     }
 }
 
+void refresh() { setup_changed = true; }
+
 esp_err_t init() {
     last_init_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000);
     // panel_ready is true only for the periodic refresh of a panel that is working.

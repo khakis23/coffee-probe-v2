@@ -297,6 +297,11 @@ void ui_step() {
     const bool dim = dimmer.update(screen, activity, now_ms);
     const core::Settings& settings = menu.settings();
     display::configure(dim ? 0 : settings.brightness, settings.display_flip);  // Sent on change.
+    if (menu.action_chosen() && !action_before) {
+        // Reset or Restart just lit up: resend the whole screen, so "shown" below means the
+        // panel was set up, fully redrawn and switched on with it lit.
+        display::refresh();
+    }
     const bool shown = display::show(frame, now_ms);
     action_shown = shown && menu.action_chosen();
     last_render_ms = now_ms;
