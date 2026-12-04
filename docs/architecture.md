@@ -29,7 +29,7 @@ Claude is the sole developer; Tyler is the customer and does the hands-on hardwa
                                              ▼
  internal temp sensor ─► [health task 1 Hz] ─► StateStore (mutex, copy-out snapshot)
                                              │            │              │
- 4 buttons ─► [ui task: debounce 10 ms,      │            ▼              ▼
+ button+knob ► [ui task: poll 10 ms,        │            ▼              ▼
               menu FSM, render 10 Hz] ◄──────┘     [modbus task]   OLED (I2C)
                                                    publishes snapshot → register
                                                    block atomically; serves
@@ -45,11 +45,11 @@ main/app_main.cpp        wiring only: init order, task creation
 components/
   core/                  pure C++, host-tested: temperature types, thermocouple frame decode,
                          filters, fault model, settings model + validation, menu state machine,
-                         Modbus PDU/MBAP codec, register map, thermal policy, debouncer
+                         Modbus PDU/MBAP codec, register map, thermal policy, debouncer, knob filter
   board/                 Kconfig board choice → board.hpp (the only place GPIOs appear)
   thermocouple/          spi_master driver for MAX31855 / MAX6675
   display/               i2c_master OLED driver (SSD1306/SH1106); screens and fonts live in core
-  buttons/               GPIO polling → event queue
+  controls/              the button (GPIO, debounced) and the knob (adc_oneshot) → presses + position
   net/                   SoftAP setup, Modbus TCP socket server
   storage/               NVS settings (versioned, CRC, validated)
   health/                thermal monitor, task liveness, reset/boot diagnostics
@@ -106,22 +106,28 @@ the menu and TOO HOT never dim, and a reading or a press brightens it at once.
 
 ### Settings menu (#23)
 
-`core::menu::Menu` (pure, host-tested) driven by button presses; the `ui` task polls the buttons every
-10 ms, redraws every 100 ms or at once after a press, and carries out what the menu returns.
+`core::menu::Menu` (pure, host-tested) driven by one button and a knob (a potentiometer, D-014); the
+`ui` task polls both every 10 ms, redraws every 100 ms or at once after a press or a knob change, and
+carries out what the menu returns.
 
-- **Hold OK** (0.8 s) opens it, so a stray tap never hides the temperature mid-roast. UP/DOWN move
-  (wrapping), OK opens an item, BACK closes. 30 s without a press closes it and drops an unsaved edit.
-  TOO HOT closes it.
-- Items: Probe chip, Grounded tip, Offset (±10.0 °F, 0.1 per press, 1.0 per hold), Wi-Fi channel (1/6/11),
+- **Hold the button** (0.8 s) to open it, so a stray tap never hides the temperature mid-roast. The
+  knob does nothing while the menu is closed. In the menu the **knob chooses** (row, value, page,
+  Keep/Reset), a **tap selects or saves**, a **hold goes back or cancels**. The knob is absolute
+  (counter-clockwise end = top of the list, lowest value), with *pickup*: on each page it changes
+  nothing until turned about 11° (`core::kKnobPickup`), so opening a page never changes a value by
+  itself. Zones have hysteresis (`core::knob_zone`). 30 s without input closes the menu and drops an
+  unsaved edit. TOO HOT closes it.
+- Items: Probe chip, Grounded tip, Offset (±10.0 °F in 0.5 °F steps), Wi-Fi channel (1/6/11),
   Wi-Fi power (Auto/Low/Medium/High, capped at the board's limit), Brightness (1–4), Flip screen, Show
-  password, Diagnostics (three pages, UP/DOWN switch: firmware, uptime, box and chip temperatures, Wi-Fi
+  password, Diagnostics (three pages, the knob switches: firmware, uptime, box and chip temperatures, Wi-Fi
   devices; last reset, restarts, crashes, power dips, crash record (None/Saved/Damaged); address, Artisan connections, lowest free memory,
-  smallest stack headroom), Factory reset.
-- Editor: full screen, the value large, "OK save BACK cancel". Offset, brightness, flip and show password
-  apply at once; probe chip, grounded tip and both Wi-Fi settings are set up at boot, so saving them asks
-  "Restart to apply this change?" (a held OK restarts, so a double tap can't; BACK keeps it for the
-  next power-on). Diagnostics: OK or BACK go back.
-- Factory reset: from the menu (confirm with a held OK), or by holding OK from power-on for 5 s with an
+  smallest stack headroom), Factory reset, Exit.
+- Editor: full screen, the value large, a position bar showing where it sits on the knob's travel,
+  "Tap=save Hold=cancel". Offset, brightness, flip and show password apply at once; probe chip,
+  grounded tip and both Wi-Fi settings are set up at boot, so saving them asks "Restart to apply this
+  change?" with Later / Restart (Later is chosen until the knob picks Restart, so a double tap can't
+  restart; Later keeps it for the next power-on). Diagnostics: any press goes back.
+- Factory reset: from the menu (Keep / Reset: the knob on Reset, then a tap), or by holding the button from power-on for 5 s with an
   on-screen countdown (letting go cancels). Both erase the saved settings; the build options are the
   factory default for the probe chip and grounded mode (D-012).
 
@@ -169,9 +175,9 @@ Failure mode → how we handle it:
 | 6 | TC SCK | |
 | 5 | TC MISO | |
 | 10 | TC CS | **10 kΩ pull-up** keeps the MAX quiet during boot |
-| 3 / 4 | UP / DOWN | GPIO 0–5 can wake from deep sleep |
-| 7 | OK | |
-| 9 | BACK | strapping pin = the onboard BOOT button, which doubles as BACK |
+| 3 | Knob (potentiometer wiper) | ADC1 channel 3; the pot's ends go to 3V3 and GND (D-014) |
+| 7 | Button | to GND, internal pull-up |
+| 9 | (unused) | strapping pin = BOOT button. Not the menu button: holding it at power-on (factory reset) would enter download mode |
 
 Off limits: GPIO11–17 (SPI flash), 18/19 (native USB), 20/21 (UART console). GPIO2/8 are strapping pins
 and GPIO8 drives the RGB LED on many DevKits, so they stay unused.
@@ -181,8 +187,8 @@ and GPIO8 drives the RGB LED on many DevKits, so they stay unused.
 | XIAO | GPIO | Use | Note |
 |---|---|---|---|
 | D0 | 2 | Battery divider (later) | ADC1; strapping pin, so confirm the divider doesn't affect boot |
-| D1 / D2 / D3 | 3 / 4 / 5 | UP / DOWN / OK | GPIO 0–5 can wake from deep sleep |
-| D7 | 20 | BACK | the console is USB-only, which frees UART0 RX |
+| D1 | 3 | Knob (potentiometer wiper) | ADC1 channel 3 |
+| D3 | 5 | Button | to GND, internal pull-up |
 | D4 / D5 | 6 / 7 | I2C SDA / SCL | OLED |
 | D8 | 8 | TC SCK | strapping pin; fine as an output after boot; must not be pulled low at reset |
 | D6 | 21 | TC MISO | UART0 TX (unused). The boot ROM may drive it at reset; harmless while CS is high |
@@ -200,7 +206,7 @@ The board is chosen by a Kconfig option + `sdkconfig.defaults.<board>` (see `doc
 | M2 Thermocouple | Accurate, fault-aware BT readings |
 | M3 Wi-Fi + Modbus + Artisan | **Artisan plots live BT**. Critical path, proven before any UI work |
 | M4 Display | OLED screens; °F always visible while reading |
-| M5 Buttons, menu, settings | 4-button menu, persistent settings, factory reset |
+| M5 Buttons, menu, settings | Button + knob menu, persistent settings, factory reset |
 | M6 Health | Thermal protection, watchdogs, diagnostics |
 | M7 Hardening & v1.0 | Fault injection, soak + heat tests, release |
 

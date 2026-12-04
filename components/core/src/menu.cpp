@@ -2,14 +2,11 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <iterator>
 
 namespace core::menu {
 namespace {
-
-Item next_item(Item item, int direction) {
-    const int i = (static_cast<int>(item) + direction + kItemCount) % kItemCount;
-    return static_cast<Item>(i);
-}
 
 // Index of value in choices, or -1 if it is not one of them (a value written by another
 // firmware version, still valid for the settings model).
@@ -23,16 +20,20 @@ int index_of(const uint8_t (&choices)[N], uint8_t value) {
     return -1;
 }
 
-// Steps through a list of choices, wrapping. An unknown value steps to the first choice.
+// The choice nearest to value, for a value the menu doesn't offer.
 template <std::size_t N>
-uint8_t step_choice(const uint8_t (&choices)[N], uint8_t value, int direction) {
-    const int i = index_of(choices, value);
-    if (i < 0) {
-        return choices[0];
+uint8_t nearest_index(const uint8_t (&choices)[N], uint8_t value) {
+    std::size_t best = 0;
+    for (std::size_t i = 1; i < N; ++i) {
+        const int d = std::abs(static_cast<int>(choices[i]) - value);
+        if (d < std::abs(static_cast<int>(choices[best]) - value)) {
+            best = i;
+        }
     }
-    const int n = static_cast<int>(N);
-    return choices[(i + direction + n) % n];
+    return static_cast<uint8_t>(best);
 }
+
+constexpr uint8_t kOffsetChoices = 2 * kOffsetLimit / kOffsetStep + 1;  // 41
 
 }  // namespace
 
@@ -71,6 +72,8 @@ std::string_view label(Item item) {
             return "Diagnostics";
         case Item::FactoryReset:
             return "Factory reset";
+        case Item::Exit:
+            return "Exit";
     }
     return "?";
 }
@@ -118,58 +121,114 @@ std::string_view value_text(Item item, const Settings& s, char (&buf)[12]) {
             return s.show_password ? "Yes" : "No";
         case Item::Diagnostics:
         case Item::FactoryReset:
+        case Item::Exit:
             return {};
     }
     return {};
 }
 
-Action Menu::handle(Press press, uint32_t now_ms) {
+uint8_t choice_count(Item item) {
+    switch (item) {
+        case Item::TcChip:
+        case Item::Grounded:
+        case Item::Flip:
+        case Item::ShowPassword:
+            return 2;
+        case Item::Offset:
+            return kOffsetChoices;
+        case Item::Channel:
+            return static_cast<uint8_t>(std::size(kChannelChoices));
+        case Item::TxPower:
+            return static_cast<uint8_t>(std::size(kTxPowerChoices));
+        case Item::Brightness:
+            return 4;
+        case Item::Diagnostics:
+        case Item::FactoryReset:
+        case Item::Exit:
+            return 0;
+    }
+    return 0;
+}
+
+uint8_t choice_index(Item item, const Settings& s) {
+    switch (item) {
+        case Item::TcChip:
+            return s.tc_chip == TcChip::Max6675 ? 1 : 0;
+        case Item::Grounded:
+            return s.grounded_probe ? 1 : 0;
+        case Item::Flip:
+            return s.display_flip ? 1 : 0;
+        case Item::ShowPassword:
+            return s.show_password ? 1 : 0;
+        case Item::Offset: {
+            // Nearest 0.5 F step; a saved +1.3 F sits nearest +1.5 F.
+            const int v = std::clamp<int>(s.offset_deci_f, -kOffsetLimit, kOffsetLimit);
+            return static_cast<uint8_t>((v + kOffsetLimit + kOffsetStep / 2) / kOffsetStep);
+        }
+        case Item::Channel:
+            return nearest_index(kChannelChoices, s.wifi_channel);
+        case Item::TxPower:
+            return nearest_index(kTxPowerChoices, s.tx_power_qdbm);
+        case Item::Brightness:
+            return std::min<uint8_t>(s.brightness, 3);
+        case Item::Diagnostics:
+        case Item::FactoryReset:
+        case Item::Exit:
+            return 0;
+    }
+    return 0;
+}
+
+void Menu::enter(Mode mode, uint32_t now_ms) {
+    mode_ = mode;
+    entered_ms_ = now_ms;
+    settle_samples_ = 0;
+    // Pickup: the knob does nothing on the new page until it is turned from where it is now.
+    anchored_ = knob_seen_;
+    knob_anchor_ = knob_position_;
+    knob_live_ = false;
+    zone_ = kNoZone;
+    action_chosen_ = false;
+}
+
+Action Menu::handle(ButtonEvent event, uint32_t now_ms) {
     if (mode_ == Mode::Closed) {
-        // Only a long OK opens the menu, so a stray tap during a roast never hides the
+        // Only a long press opens the menu, so a stray tap during a roast never hides the
         // temperature.
-        if (press.button == Button::Ok && press.event == ButtonEvent::Long) {
-            mode_ = Mode::List;
+        if (event == ButtonEvent::Long) {
             cursor_ = Item::TcChip;
             draft_ = saved_;
-            last_press_ms_ = now_ms;
+            last_input_ms_ = now_ms;
+            enter(Mode::List, last_input_ms_);
         }
         return Action::None;
     }
-    last_press_ms_ = now_ms;
+    last_input_ms_ = now_ms;
     switch (mode_) {
         case Mode::List:
-            return handle_list(press);
+            return handle_list(event);
         case Mode::Edit:
-            return handle_edit(press);
+            return handle_edit(event);
         case Mode::Diagnostics:
-            if (press.button == Button::Down) {
-                diagnostics_page_ = static_cast<uint8_t>((diagnostics_page_ + 1) % kDiagnosticsPages);
-            } else if (press.button == Button::Up) {
-                diagnostics_page_ = static_cast<uint8_t>(
-                    (diagnostics_page_ + kDiagnosticsPages - 1) % kDiagnosticsPages);
-            } else {
-                mode_ = Mode::List;
-            }
+            enter(Mode::List, last_input_ms_);  // Any press goes back.
             return Action::None;
         case Mode::ConfirmReset:
-            // A long OK, so a reset can't happen by tapping through the screens.
-            if (press.button == Button::Ok && press.event == ButtonEvent::Long) {
+            // Reset only with the knob on "Reset" and a short press: two deliberate steps.
+            if (event == ButtonEvent::Short && action_chosen_) {
                 close();
                 return Action::FactoryReset;
             }
-            if (press.button != Button::Ok) {
-                mode_ = Mode::List;  // A short OK does nothing: the page says "Hold OK".
-            }
+            enter(Mode::List, last_input_ms_);
             return Action::None;
         case Mode::RestartPrompt:
-            // A long OK, so a double tap on OK while saving can't restart the probe mid-roast.
-            if (press.button == Button::Ok && press.event == ButtonEvent::Long) {
+            // Restart only with the knob on "Restart" and a short press, so a double tap while
+            // saving can't restart the probe mid-roast. Otherwise the saved value waits for the
+            // next power-on.
+            if (event == ButtonEvent::Short && action_chosen_) {
                 close();
                 return Action::Restart;
             }
-            if (press.button == Button::Back) {
-                mode_ = Mode::List;  // Saved; it applies at the next power-on.
-            }
+            enter(Mode::List, last_input_ms_);
             return Action::None;
         case Mode::Closed:
             break;
@@ -177,117 +236,163 @@ Action Menu::handle(Press press, uint32_t now_ms) {
     return Action::None;
 }
 
-Action Menu::handle_list(Press press) {
-    switch (press.button) {
-        case Button::Up:
-            cursor_ = next_item(cursor_, -1);
-            break;
-        case Button::Down:
-            cursor_ = next_item(cursor_, +1);
-            break;
-        case Button::Ok:
-            if (cursor_ == Item::Diagnostics) {
-                diagnostics_page_ = 0;
-                mode_ = Mode::Diagnostics;
-            } else if (cursor_ == Item::FactoryReset) {
-                mode_ = Mode::ConfirmReset;
-            } else {
-                draft_ = saved_;
-                mode_ = Mode::Edit;
-            }
-            break;
-        case Button::Back:
-            close();
-            break;
+Action Menu::handle_list(ButtonEvent event) {
+    if (event == ButtonEvent::Long || cursor_ == Item::Exit) {
+        close();
+        return Action::None;
+    }
+    if (cursor_ == Item::Diagnostics) {
+        diagnostics_page_ = 0;
+        enter(Mode::Diagnostics, last_input_ms_);
+    } else if (cursor_ == Item::FactoryReset) {
+        enter(Mode::ConfirmReset, last_input_ms_);
+    } else {
+        draft_ = saved_;
+        enter(Mode::Edit, last_input_ms_);
     }
     return Action::None;
 }
 
-Action Menu::handle_edit(Press press) {
-    switch (press.button) {
-        case Button::Up:
-            step_draft(+1, press.event == ButtonEvent::Long);
-            return Action::None;
-        case Button::Down:
-            step_draft(-1, press.event == ButtonEvent::Long);
-            return Action::None;
-        case Button::Back:
-            draft_ = saved_;
-            mode_ = Mode::List;
-            return Action::None;
-        case Button::Ok:
-            break;
-    }
-    if (draft_ == saved_) {
-        mode_ = Mode::List;  // Nothing changed: nothing to write.
+Action Menu::handle_edit(ButtonEvent event) {
+    if (event == ButtonEvent::Long || draft_ == saved_) {
+        // A hold cancels; a press with nothing changed has nothing to write.
+        draft_ = saved_;
+        enter(Mode::List, last_input_ms_);
         return Action::None;
     }
     saved_ = draft_;
-    mode_ = needs_restart(cursor_) ? Mode::RestartPrompt : Mode::List;
+    enter(needs_restart(cursor_) ? Mode::RestartPrompt : Mode::List, last_input_ms_);
     return Action::Save;
 }
 
-void Menu::step_draft(int direction, bool big) {
+uint8_t Menu::zone_count() const {
+    switch (mode_) {
+        case Mode::List:
+            return kItemCount;
+        case Mode::Edit:
+            return choice_count(cursor_);
+        case Mode::Diagnostics:
+            return kDiagnosticsPages;
+        case Mode::ConfirmReset:
+        case Mode::RestartPrompt:
+            return 2;
+        case Mode::Closed:
+            break;
+    }
+    return 0;
+}
+
+void Menu::knob(uint16_t position, uint32_t now_ms) {
+    knob_seen_ = true;
+    knob_position_ = std::min(position, kKnobMax);
+    if (mode_ == Mode::Closed) {
+        return;
+    }
+    if (!anchored_) {
+        // The first reading since this page opened (the knob was never read before).
+        anchored_ = true;
+        knob_anchor_ = knob_position_;
+    }
+    if (!knob_live_ &&
+        (now_ms - entered_ms_ < kKnobSettleMs || settle_samples_ < kKnobSettleSamples)) {
+        ++settle_samples_;
+        knob_anchor_ = knob_position_;  // Still settling from the previous page.
+        return;
+    }
+    if (!knob_live_) {
+        const int moved = std::abs(static_cast<int>(knob_position_) - knob_anchor_);
+        if (moved < kKnobPickup) {
+            return;
+        }
+        knob_live_ = true;
+    }
+    const uint8_t zones = zone_count();
+    if (zones == 0) {
+        return;
+    }
+    const uint8_t zone = knob_zone(knob_position_, zones, zone_);
+    if (zone == zone_) {
+        return;
+    }
+    zone_ = zone;
+    last_input_ms_ = now_ms;
+    choose(zone);
+}
+
+void Menu::choose(uint8_t zone) {
+    switch (mode_) {
+        case Mode::List:
+            cursor_ = static_cast<Item>(zone);
+            return;
+        case Mode::Diagnostics:
+            diagnostics_page_ = zone;
+            return;
+        case Mode::ConfirmReset:
+        case Mode::RestartPrompt:
+            action_chosen_ = zone == 1;  // The clockwise half.
+            return;
+        case Mode::Edit:
+            break;
+        case Mode::Closed:
+            return;
+    }
     Settings& d = draft_;
     switch (cursor_) {
         case Item::TcChip:
-            d.tc_chip = d.tc_chip == TcChip::Max31855 ? TcChip::Max6675 : TcChip::Max31855;
+            d.tc_chip = zone == 1 ? TcChip::Max6675 : TcChip::Max31855;
             break;
         case Item::Grounded:
-            d.grounded_probe = !d.grounded_probe;
+            d.grounded_probe = zone == 1;
             break;
-        case Item::Offset: {
-            const int step = (big ? kOffsetStepLong : kOffsetStepShort) * direction;
-            d.offset_deci_f = static_cast<int16_t>(
-                std::clamp(d.offset_deci_f + step, -static_cast<int>(kOffsetLimit),
-                           static_cast<int>(kOffsetLimit)));
+        case Item::Offset:
+            d.offset_deci_f = static_cast<int16_t>(-kOffsetLimit + zone * kOffsetStep);
             break;
-        }
         case Item::Channel:
-            d.wifi_channel = step_choice(kChannelChoices, d.wifi_channel, direction);
+            d.wifi_channel = kChannelChoices[zone];
             break;
         case Item::TxPower:
-            d.tx_power_qdbm = step_choice(kTxPowerChoices, d.tx_power_qdbm, direction);
+            d.tx_power_qdbm = kTxPowerChoices[zone];
             break;
         case Item::Brightness:
-            d.brightness = static_cast<uint8_t>(std::clamp(d.brightness + direction, 0, 3));
+            d.brightness = zone;
             break;
         case Item::Flip:
-            d.display_flip = !d.display_flip;
+            d.display_flip = zone == 1;
             break;
         case Item::ShowPassword:
-            d.show_password = !d.show_password;
+            d.show_password = zone == 1;
             break;
         case Item::Diagnostics:
         case Item::FactoryReset:
+        case Item::Exit:
             break;
     }
 }
 
 void Menu::tick(uint32_t now_ms) {
-    if (mode_ != Mode::Closed && now_ms - last_press_ms_ >= kIdleCloseMs) {
+    if (mode_ != Mode::Closed && now_ms - last_input_ms_ >= kIdleCloseMs) {
         close();
     }
 }
 
 void Menu::close() {
     draft_ = saved_;
-    mode_ = Mode::Closed;
+    enter(Mode::Closed, last_input_ms_);
 }
 
-BootHold BootResetHold::update(bool ok_pressed, uint32_t now_ms) {
+BootHold BootResetHold::update(bool pressed, uint32_t now_ms) {
     if (result_ != BootHold::Holding) {
         return result_;
     }
     if (!started_) {
         started_ = true;
         start_ms_ = now_ms;
-        if (!ok_pressed) {
+        if (!pressed) {
             result_ = BootHold::Released;  // A normal boot: no delay.
             return result_;
         }
     }
-    if (!ok_pressed) {
+    if (!pressed) {
         if (!releasing_) {
             releasing_ = true;
             release_ms_ = now_ms;
@@ -299,7 +404,7 @@ BootHold BootResetHold::update(bool ok_pressed, uint32_t now_ms) {
     } else {
         releasing_ = false;
     }
-    if (ok_pressed && now_ms - start_ms_ >= kBootResetHoldMs) {
+    if (pressed && now_ms - start_ms_ >= kBootResetHoldMs) {
         result_ = BootHold::Reset;
     }
     elapsed_ms_ = now_ms - start_ms_;

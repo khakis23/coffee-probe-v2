@@ -31,11 +31,10 @@ struct Pins {
     gpio_num_t tc_sck;
     gpio_num_t tc_miso;
     gpio_num_t tc_cs;
-    // Buttons (active low, internal pull-ups)
-    gpio_num_t btn_up;
-    gpio_num_t btn_down;
-    gpio_num_t btn_ok;
-    gpio_num_t btn_back;
+    // The one push button (active low, internal pull-up) and the knob's wiper (a potentiometer
+    // between 3V3 and GND), which must be an ADC1 pin: ADC2 can't be used while Wi-Fi runs (D-014).
+    gpio_num_t button;
+    gpio_num_t knob_adc;
     // Battery voltage divider on an ADC1 pin, or GPIO_NUM_NC if the board has none.
     gpio_num_t battery_adc;
 };
@@ -55,7 +54,7 @@ struct Board {
 // boot mode, so nothing external may pull them the wrong way during reset. After boot they are
 // ordinary GPIOs. GPIO9 is left to the onboard BOOT button with nothing connected externally.
 // GPIO8 must not be pulled low at reset; the MAX's SCK input does not drive it.
-// GPIO21 (UART0 TX) is free because the console is USB-only. The boot ROM may drive it briefly
+// GPIO20/21 (UART0) are free because the console is USB-only. The boot ROM may drive it briefly
 // at reset while the MAX's SO is high-impedance: the 10 kΩ pull-up holds CS high.
 inline constexpr Board kBoard{
     .name = "Seeed XIAO ESP32C3",
@@ -66,10 +65,8 @@ inline constexpr Board kBoard{
             .tc_sck = GPIO_NUM_8,       // D8, strapping
             .tc_miso = GPIO_NUM_21,     // D6, UART0 TX
             .tc_cs = GPIO_NUM_10,       // D10, 10 kΩ pull-up keeps the MAX quiet during boot
-            .btn_up = GPIO_NUM_3,       // D1
-            .btn_down = GPIO_NUM_4,     // D2
-            .btn_ok = GPIO_NUM_5,       // D3
-            .btn_back = GPIO_NUM_20,    // D7, UART0 RX: free because the console is USB only
+            .button = GPIO_NUM_5,       // D3
+            .knob_adc = GPIO_NUM_3,     // D1, ADC1 channel 3
             .battery_adc = GPIO_NUM_2,  // D0, ADC1, strapping: divider must not upset boot
         },
     // The XIAO's small antenna/regulator is known to misbehave at full power; 8.5 dBm is the
@@ -83,10 +80,10 @@ inline constexpr Board kBoard{
 //   GPIO11-17  SPI flash (and VDD_SPI) on most modules
 //   GPIO18/19  native USB D-/D+ (keeps USB-Serial-JTAG flashing and logs working)
 //   GPIO20/21  UART0 RX/TX: this profile keeps the UART console for USB-UART bridge boards
-// That leaves 0-10. GPIO2/8/9 are strapping pins, and GPIO8 drives the RGB LED on many DevKits,
-// so we use only one of them, GPIO9, for the BACK button: DevKits already wire their BOOT button
-// to GPIO9 (with a pull-up), so the onboard BOOT button doubles as BACK. Holding it while
-// pressing RESET enters download mode, which is what that button does anyway.
+// That leaves 0-10. GPIO2/8/9 are strapping pins and stay unused: GPIO8 drives the RGB LED on many
+// DevKits, and GPIO9 is the BOOT button, which can't be the menu button because holding the
+// button at power-on (factory reset) would enter download mode instead. Only GPIO0-4 are ADC1,
+// and 0/1 are the screen's, so the knob is on 3.
 // SPI and I2C go through the GPIO matrix, so any free pin works for them at these slow clocks.
 inline constexpr Board kBoard{
     .name = "Generic ESP32-C3 DevKit",
@@ -97,10 +94,8 @@ inline constexpr Board kBoard{
             .tc_sck = GPIO_NUM_6,
             .tc_miso = GPIO_NUM_5,
             .tc_cs = GPIO_NUM_10,  // add a 10 kΩ pull-up, as on the XIAO
-            .btn_up = GPIO_NUM_3,
-            .btn_down = GPIO_NUM_4,
-            .btn_ok = GPIO_NUM_7,
-            .btn_back = GPIO_NUM_9,  // strapping pin = onboard BOOT button
+            .button = GPIO_NUM_7,
+            .knob_adc = GPIO_NUM_3,  // ADC1 channel 3
             .battery_adc = GPIO_NUM_NC,
         },
     .wifi_max_tx_power_qdbm = 78,  // 19.5 dBm, just under the C3 maximum
@@ -110,7 +105,7 @@ inline constexpr Board kBoard{
 #error "No board profile selected: set PROBE_BOARD in menuconfig (see docs/dev-setup.md)"
 #endif
 
-// The XIAO uses UART0 pins for BACK and TC MISO, so a UART console would fight those signals.
+// The XIAO uses a UART0 pin for TC MISO, so a UART console would fight that signal.
 #if CONFIG_PROBE_BOARD_XIAO_C3 && CONFIG_ESP_CONSOLE_UART
 #error "XIAO profile needs the console on USB-Serial-JTAG only; delete sdkconfig and rebuild"
 #endif
@@ -118,9 +113,9 @@ inline constexpr Board kBoard{
 // ---- Compile-time checks ---------------------------------------------------------------------
 
 // All signals as one array so constexpr code can loop over them.
-constexpr std::array<gpio_num_t, 10> all_pins(const Pins& p) {
-    return {p.i2c_sda, p.i2c_scl, p.tc_sck,  p.tc_miso,  p.tc_cs,
-            p.btn_up,  p.btn_down, p.btn_ok, p.btn_back, p.battery_adc};
+constexpr std::array<gpio_num_t, 8> all_pins(const Pins& p) {
+    return {p.i2c_sda, p.i2c_scl, p.tc_sck,   p.tc_miso,
+            p.tc_cs,   p.button,  p.knob_adc, p.battery_adc};
 }
 
 // True if no two connected signals use the same GPIO (GPIO_NUM_NC may repeat).
@@ -138,6 +133,11 @@ constexpr bool pins_unique(const Pins& p) {
 }
 
 static_assert(pins_unique(kBoard.pins), "board.hpp: two signals share a GPIO");
+// On the ESP32-C3, ADC1 is GPIO0-4. ADC2 (GPIO5) fails while Wi-Fi is on.
+static_assert(kBoard.pins.knob_adc >= GPIO_NUM_0 && kBoard.pins.knob_adc <= GPIO_NUM_4,
+              "board.hpp: the knob must be on an ADC1 pin (GPIO0-4 on the C3)");
+static_assert(kBoard.pins.button != GPIO_NUM_9,
+              "board.hpp: GPIO9 is the BOOT strap; a button held at power-on would enter download mode");
 static_assert(kBoard.wifi_max_tx_power_qdbm >= 8 && kBoard.wifi_max_tx_power_qdbm <= 84,
               "board.hpp: Wi-Fi TX power must be 2..21 dBm (8..84 quarter-dBm)");
 

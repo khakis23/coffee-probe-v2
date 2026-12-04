@@ -30,8 +30,8 @@ Labels on the web page may differ slightly from these steps; the address 0x0 is 
 ### Check
 
 1. The screen shows Starting, then the temperature.
-2. If the buttons are fitted: hold OK about a second to open Settings.
-3. Go to Diagnostics.
+2. If the button and knob are fitted: hold the button about a second to open Settings.
+3. Turn the knob to Diagnostics and tap the button.
 4. Page 1 shows Firmware with the new version.
 
 ### If Connect fails

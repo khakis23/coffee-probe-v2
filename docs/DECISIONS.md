@@ -133,3 +133,27 @@ need an extra managed component, a new dependency), and the framebuffer and font
   panics. The task watchdog already catches a task stuck inside a step; this catches one that stopped
   being scheduled.
 
+## D-014 · 2026-12-03 · One button and a knob instead of four buttons (Tyler, Claude)
+
+Tyler asked for a single push button and a potentiometer ("a cheap Arduino pot") to control
+everything, replacing UP/DOWN/OK/BACK before the board is wired.
+
+- **Pins.** Button on GPIO7 (to GND, internal pull-up). Knob wiper on GPIO3, ADC1 channel 3, with the
+  pot's ends on 3V3 and GND. It must be ADC1: ADC2 can't be read while Wi-Fi runs. GPIO9 (BOOT) is
+  not the button because holding it at power-on would enter download mode instead of the factory
+  reset. XIAO: button D3 (GPIO5), knob D1 (GPIO3). No extra parts.
+- **Absolute knob with pickup.** A pot has end stops, so it can't step like an encoder: its position
+  *is* the choice (counter-clockwise end = top of the list / lowest value). To stop a page from
+  changing a value the moment it opens, the knob does nothing on a page until it has turned about
+  11° (`kKnobPickup`); then it follows. Zones have hysteresis so a knob resting on an edge doesn't
+  flicker. The knob does nothing while the menu is closed: a bump mid-roast changes nothing.
+- **Button: hold opens the menu (as before), tap selects or saves, hold goes back or cancels.** An
+  **Exit** row at the end of the list returns to the temperature without knowing about holds.
+- **Confirmations use the knob.** Factory reset (Keep / Reset) and the restart prompt (Later /
+  Restart) start on the safe choice; acting needs a turn to the other side and a tap.
+- **Offset steps are 0.5 °F** (41 knob positions, about 6° each). 0.1 °F steps over ±10 °F would be
+  ~1° of rotation each, too fiddly; 0.5 °F is close to the chips' 0.25 °C resolution. Saved values
+  in tenths still load and show as they are.
+- The C3 ADC saturates a little below 3.3 V at 12 dB attenuation, so the last bit of the knob's
+  travel reads as the end. That only widens the last choice slightly; no calibration is needed.
+- `components/buttons` became `components/controls`.

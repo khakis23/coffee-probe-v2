@@ -7,7 +7,7 @@
 #include <optional>
 
 #include "board/board.hpp"
-#include "buttons/buttons.hpp"
+#include "controls/controls.hpp"
 #include "core/boot_record.hpp"
 #include "core/burn_in.hpp"
 #include "core/menu.hpp"
@@ -177,15 +177,13 @@ void net_step() {
     });
 }
 
-// The UI task runs every 10 ms for the buttons (the debouncer needs 10 ms polls) and redraws
+// The UI task runs every 10 ms for the controls (the debouncer needs 10 ms polls) and redraws
 // every 100 ms, or at once after a press so the menu feels immediate.
 constexpr uint32_t kUiPeriodMs = 10;
 constexpr uint32_t kRenderPeriodMs = 100;
 
 void ui_init() {
-    if (const esp_err_t error = buttons::init(); error != ESP_OK) {
-        ESP_LOGW(kTag, "Button setup failed: %s", esp_err_to_name(error));
-    }
+    (void)controls::init();  // Logs its own errors; the temperature screens work without it.
     display::configure(boot_settings.brightness, boot_settings.display_flip);
     // The driver logs the error and rate-limits its warnings across retries.
     if (display::init() != ESP_OK) {
@@ -233,13 +231,39 @@ void ui_step() {
     static bool rendered = false;
 
     auto now_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000);
-    core::menu::Press presses[buttons::kButtons];
-    const int count = buttons::poll(now_ms, presses);
-    for (int i = 0; i < count; ++i) {
-        carry_out(menu.handle(presses[i], now_ms), menu);
+    static core::KnobMotion knob_motion;
+    const controls::Input input = controls::poll(now_ms);
+    const core::menu::Mode mode_before = menu.mode();
+    const core::menu::Item cursor_before = menu.cursor();
+    const core::Settings draft_before = menu.draft();
+    const bool action_before = menu.action_chosen();
+    const uint8_t page_before = menu.diagnostics_page();
+    // Whether the last frame that fully reached the panel showed Reset/Restart lit.
+    static bool action_shown = false;
+    // The press first, so it acts on what the screen showed; a knob change in the same poll
+    // applies after it. A tap confirms Reset or Restart only if a complete frame showed it lit:
+    // if the panel couldn't be updated, the tap is dropped and staff can tap again
+    // (Codex review: a tap must never confirm a choice not yet drawn).
+    if (input.press && *input.press == core::ButtonEvent::Short && menu.action_chosen() &&
+        !action_shown) {
+        ESP_LOGW(kTag, "tap ignored: the screen doesn't show the chosen action yet");
+    } else if (input.press) {
+        carry_out(menu.handle(*input.press, now_ms), menu);
+    }
+    bool knob_turned = false;
+    if (input.knob) {
+        menu.knob(*input.knob, now_ms);
+        knob_turned = knob_motion.update(*input.knob);
     }
     menu.tick(now_ms);
-    if (rendered && count == 0 && now_ms - last_render_ms < kRenderPeriodMs) {
+    // Redraw at once when anything the menu shows changed, so turning the knob feels immediate
+    // and the frame is on the panel before the next poll: a tap then never acts on a choice
+    // (Keep/Reset, Later/Restart) that wasn't drawn yet (Codex review).
+    const bool changed = input.press.has_value() || menu.mode() != mode_before ||
+                         menu.cursor() != cursor_before || menu.draft() != draft_before ||
+                         menu.action_chosen() != action_before ||
+                         menu.diagnostics_page() != page_before || knob_turned;
+    if (rendered && !changed && now_ms - last_render_ms < kRenderPeriodMs) {
         return;
     }
 
@@ -268,12 +292,18 @@ void ui_step() {
     }
     // A warning on screen counts as activity, so the overheat banner or the power warning never
     // appears at the dimmed contrast.
-    const bool activity = count > 0 || buttons::any_down() ||
+    const bool activity = changed || controls::button_down() ||
                           snapshot.thermal != core::ThermalLevel::Normal || snapshot.power_warning;
     const bool dim = dimmer.update(screen, activity, now_ms);
     const core::Settings& settings = menu.settings();
     display::configure(dim ? 0 : settings.brightness, settings.display_flip);  // Sent on change.
-    display::show(frame, now_ms);
+    if (menu.action_chosen() && !action_before) {
+        // Reset or Restart just lit up: resend the whole screen, so "shown" below means the
+        // panel was set up, fully redrawn and switched on with it lit.
+        display::refresh();
+    }
+    const bool shown = display::show(frame, now_ms);
+    action_shown = shown && menu.action_chosen();
     last_render_ms = now_ms;
     rendered = true;
 }

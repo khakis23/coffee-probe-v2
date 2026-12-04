@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoffeeProbe wiring: generic ESP32-C3 DevKit</title>
+<style>
+  :root {
+    --ink: #1d1d1f; --muted: #5f6368; --line: #d0d4da; --bg: #fbfaf7; --card: #ffffff;
+    --v33: #d93025; --gnd: #202124; --sda: #1a73e8; --scl: #e8a000; --sck: #188038;
+    --so: #8430ce; --cs: #e8710a; --knob: #00897b; --btn: #c2185b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         color: var(--ink); background: var(--bg); }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .callout { border-left: 4px solid var(--cs); background: #fff6ec; padding: 10px 14px;
+             border-radius: 6px; margin: 14px 0; }
+  .callout.red { border-color: var(--v33); background: #fdeeed; }
+  table { border-collapse: collapse; width: 100%; background: var(--card); }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px;
+        margin-right: 6px; }
+  ol.steps { padding-left: 0; list-style: none; counter-reset: s; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 10px 12px 10px 48px;
+                  border-bottom: 1px solid var(--line); }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 10px; top: 9px; width: 26px;
+                          height: 26px; border-radius: 50%; background: var(--ink); color: #fff;
+                          font-weight: 600; text-align: center; line-height: 26px; font-size: 14px; }
+  ol.steps label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  ol.steps input { margin-top: 5px; width: 18px; height: 18px; flex: none; }
+  ol.steps input:checked + span { color: var(--muted); text-decoration: line-through; }
+  code, .pin { font-family: ui-monospace, Menlo, monospace; font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  @media print { body { background: #fff; } .card { border: none; padding: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>CoffeeProbe wiring</h1>
+  <p class="sub">Generic ESP32-C3 DevKit · screen, thermocouple chip, <b>one button and one knob</b> ·
+    about 45 minutes · <b>keep USB unplugged until the last step</b></p>
+
+  <div class="callout red"><b>Find each pin by the label printed on your DevKit</b> (it may say <code>0</code>,
+    <code>IO0</code> or <code>GPIO0</code>). DevKits put their pins in different places, so the picture shows
+    which pins connect, not where they sit on your board.</div>
+
+  <div class="card">
+  <svg viewBox="0 0 1130 620" role="img" aria-label="Wiring diagram">
+    <defs>
+      <style>
+        .w { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+        .box { fill: #fff; stroke: #202124; stroke-width: 2; }
+        .lbl { font-size: 15px; font-weight: 600; fill: #202124; }
+        .pl { font-size: 14px; font-weight: 600; fill: #202124; }
+        .sm { font-size: 13px; fill: #5f6368; }
+        .dot { fill: #202124; }
+      </style>
+      <!-- A tag that means "plug this wire into the 3V3 rail" or "the GND rail". -->
+      <g id="tag33"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#fdeeed" stroke="#d93025" stroke-width="2"/>
+        <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#d93025">3V3 rail</text></g>
+      <g id="tagG"><rect x="-44" y="-13" width="88" height="26" rx="13" fill="#eceff1" stroke="#202124" stroke-width="2"/>
+        <text x="0" y="5" text-anchor="middle" font-size="13" font-weight="700" fill="#202124">GND rail</text></g>
+    </defs>
+
+    <!-- ===== DevKit ===== -->
+    <rect class="box" x="400" y="130" width="180" height="390" rx="10" fill="#f3f6f9"/>
+    <text class="lbl" x="490" y="270" text-anchor="middle">ESP32-C3</text>
+    <text class="lbl" x="490" y="290" text-anchor="middle">DevKit</text>
+    <rect x="465" y="520" width="50" height="22" rx="3" fill="#9aa0a6"/>
+    <text class="sm" x="490" y="562" text-anchor="middle">USB → Mac (last step)</text>
+    <!-- power pins, top edge -->
+    <line class="w" stroke="var(--v33)" x1="440" y1="130" x2="440" y2="98"/>
+    <use href="#tag33" x="440" y="85"/>
+    <text class="pl" x="440" y="152" text-anchor="middle">3V3</text>
+    <line class="w" stroke="var(--gnd)" x1="540" y1="130" x2="540" y2="98"/>
+    <use href="#tagG" x="540" y="85"/>
+    <text class="pl" x="540" y="152" text-anchor="middle">GND</text>
+    <!-- left-edge pins -->
+    <text class="pl" x="408" y="215">GPIO7</text>
+    <text class="pl" x="408" y="425">GPIO3</text>
+    <!-- right-edge pins -->
+    <text class="pl" x="572" y="185" text-anchor="end">GPIO0</text>
+    <text class="pl" x="572" y="225" text-anchor="end">GPIO1</text>
+    <text class="pl" x="572" y="335" text-anchor="end">GPIO6</text>
+    <text class="pl" x="572" y="375" text-anchor="end">GPIO5</text>
+    <text class="pl" x="572" y="415" text-anchor="end">GPIO10</text>
+
+    <!-- ===== OLED screen ===== -->
+    <rect class="box" x="790" y="100" width="170" height="140" rx="8"/>
+    <rect x="845" y="125" width="100" height="58" rx="3" fill="#111"/>
+    <text x="895" y="160" text-anchor="middle" font-size="16" font-weight="700" fill="#8ab4f8">412°F</text>
+    <text class="lbl" x="895" y="210" text-anchor="middle">OLED screen</text>
+    <text class="pl" x="798" y="125">VCC</text>
+    <text class="pl" x="798" y="155">GND</text>
+    <text class="pl" x="798" y="185" fill="var(--sda)">SDA</text>
+    <text class="pl" x="798" y="225" fill="#b07a00">SCL</text>
+    <line class="w" stroke="var(--v33)" x1="790" y1="120" x2="762" y2="120"/>
+    <use href="#tag33" x="718" y="120"/>
+    <line class="w" stroke="var(--gnd)" x1="790" y1="150" x2="762" y2="150"/>
+    <use href="#tagG" x="718" y="150"/>
+    <polyline class="w" stroke="var(--sda)" points="580,180 790,180"/>
+    <polyline class="w" stroke="var(--scl)" points="580,220 790,220"/>
+
+    <!-- ===== Thermocouple chip board ===== -->
+    <rect class="box" x="790" y="300" width="170" height="200" rx="8" fill="#eef7ee"/>
+    <text class="lbl" x="905" y="318" text-anchor="middle">Thermocouple</text>
+    <text class="lbl" x="905" y="336" text-anchor="middle">chip board</text>
+    <text class="pl" x="798" y="335" fill="var(--sck)">SCK</text>
+    <text class="pl" x="798" y="375" fill="var(--so)">SO</text>
+    <text class="pl" x="798" y="415" fill="var(--cs)">CS</text>
+    <text class="pl" x="798" y="445">VCC</text>
+    <text class="pl" x="798" y="475">GND</text>
+    <polyline class="w" stroke="var(--sck)" points="580,330 790,330"/>
+    <polyline class="w" stroke="var(--so)" points="580,370 790,370"/>
+    <polyline class="w" stroke="var(--cs)" points="580,410 790,410"/>
+    <line class="w" stroke="var(--v33)" x1="790" y1="440" x2="762" y2="440"/>
+    <use href="#tag33" x="718" y="440"/>
+    <line class="w" stroke="var(--gnd)" x1="790" y1="470" x2="762" y2="470"/>
+    <use href="#tagG" x="718" y="470"/>
+    <!-- 10k pull-up on CS -->
+    <circle class="dot" cx="630" cy="410" r="6"/>
+    <line class="w" stroke="var(--cs)" x1="630" y1="410" x2="630" y2="440"/>
+    <rect x="618" y="440" width="24" height="56" rx="5" fill="#f1e2c4" stroke="#202124" stroke-width="2"/>
+    <rect x="618" y="452" width="24" height="5" fill="#8d6e63"/>
+    <rect x="618" y="463" width="24" height="5" fill="#202124"/>
+    <rect x="618" y="474" width="24" height="5" fill="#e8710a"/>
+    <line class="w" stroke="var(--v33)" x1="630" y1="496" x2="630" y2="532"/>
+    <use href="#tag33" x="630" y="545"/>
+    <text class="sm" x="650" y="514">10 kΩ</text>
+    <!-- probe terminals + probe -->
+    <text class="pl" x="952" y="395" text-anchor="end">+</text>
+    <text class="pl" x="952" y="440" text-anchor="end">−</text>
+    <polyline class="w" stroke="#fbbc04" points="960,390 1010,390 1040,412"/>
+    <polyline class="w" stroke="#d93025" points="960,435 1010,435 1040,416"/>
+    <rect x="1040" y="404" width="70" height="20" rx="4" fill="#bdc1c6" stroke="#202124" stroke-width="2"/>
+    <text class="sm" x="1075" y="450" text-anchor="middle">K-type probe</text>
+    <text class="sm" x="1075" y="466" text-anchor="middle">(red is often −)</text>
+
+    <!-- ===== Button ===== -->
+    <rect class="box" x="190" y="170" width="80" height="80" rx="6" fill="#f8f9fa"/>
+    <circle cx="230" cy="210" r="24" fill="#3c4043"/>
+    <text class="lbl" x="230" y="160" text-anchor="middle">Push button</text>
+    <polyline class="w" stroke="var(--btn)" points="270,210 400,210"/>
+    <text class="sm" x="335" y="200" text-anchor="middle">leg A</text>
+    <line class="w" stroke="var(--gnd)" x1="230" y1="250" x2="230" y2="282"/>
+    <use href="#tagG" x="230" y="295"/>
+    <text class="sm" x="262" y="272">leg B</text>
+
+    <!-- ===== Potentiometer (knob facing you, pins down) ===== -->
+    <text class="lbl" x="230" y="345" text-anchor="middle">Knob (potentiometer)</text>
+    <text class="sm" x="230" y="362" text-anchor="middle">knob facing you, pins down</text>
+    <rect class="box" x="170" y="370" width="120" height="110" rx="10" fill="#f8f9fa"/>
+    <circle cx="230" cy="425" r="34" fill="#5f6368"/>
+    <circle cx="230" cy="425" r="14" fill="#dadce0"/>
+    <line x1="230" y1="425" x2="230" y2="397" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <!-- pins -->
+    <rect x="186" y="480" width="8" height="20" fill="#9aa0a6"/>
+    <rect x="226" y="480" width="8" height="20" fill="#9aa0a6"/>
+    <rect x="266" y="480" width="8" height="20" fill="#9aa0a6"/>
+    <text class="sm" x="160" y="496" text-anchor="end">left</text>
+    <text class="sm" x="300" y="496">right</text>
+    <line class="w" stroke="var(--gnd)" x1="190" y1="500" x2="190" y2="528"/>
+    <use href="#tagG" x="150" y="541"/>
+    <polyline class="w" stroke="var(--v33)" points="270,500 270,516 300,516 300,540"/>
+    <use href="#tag33" x="300" y="553"/>
+    <polyline class="w" stroke="var(--knob)" points="230,500 230,585 372,585 372,420 400,420"/>
+    <text class="sm" x="300" y="603" text-anchor="middle">middle pin → GPIO3</text>
+  </svg>
+  </div>
+
+  <div class="callout"><b>Rails.</b> A breadboard has long strips along its edges. Use one strip as the
+    <b style="color:var(--v33)">3V3 rail</b> and the one next to it as the <b>GND rail</b>. Every red
+    <b style="color:var(--v33)">3V3 rail</b> tag above is a wire into the 3V3 strip; every grey <b>GND rail</b> tag is a
+    wire into the GND strip. If your breadboard has rails on both edges, use one edge only (the two edges
+    aren't connected to each other).</div>
+
+  <h2>Steps</h2>
+  <p class="sub">Tick each one as you go (the ticks stay if you reload this page).</p>
+  <div class="card">
+  <ol class="steps" id="steps">
+    <li><label><input type="checkbox"><span><b>Rails:</b> DevKit <span class="pin">3V3</span> → 3V3 rail.
+      DevKit <span class="pin">GND</span> → GND rail.</span></label></li>
+    <li><label><input type="checkbox"><span><b>Screen</b> (4 wires): VCC (or VDD) → 3V3 rail · GND → GND rail ·
+      SDA → <span class="pin">GPIO0</span> · SCL (or SCK) → <span class="pin">GPIO1</span>.</span></label></li>
+    <li><label><input type="checkbox"><span><b>Thermocouple chip board</b> (5 wires): VCC (or VIN) → 3V3 rail ·
+      GND → GND rail · SCK (or CLK) → <span class="pin">GPIO6</span> · SO (or DO / MISO) → <span class="pin">GPIO5</span> ·
+      CS → <span class="pin">GPIO10</span>.</span></label></li>
+    <li><label><input type="checkbox"><span><b>10 kΩ resistor</b> (brown-black-orange): one end in the same
+      breadboard row as the <span class="pin">GPIO10</span>/CS wire, the other end in the 3V3 rail. It keeps the chip
+      quiet while the board starts.</span></label></li>
+    <li><label><input type="checkbox"><span><b>Probe:</b> screw its two wires into the chip board's
+      <b>+</b> and <b>−</b>. On many cheap probes <b>red is −</b>. If you can't tell, pick one: Claude will
+      spot it if it's backwards (the reading falls when you warm the tip).</span></label></li>
+    <li><label><input type="checkbox"><span><b>Button</b> (2 wires): one leg → <span class="pin">GPIO7</span>,
+      the other leg → GND rail. On a 4-leg button use two legs on <b>opposite corners</b>. Nothing else (no
+      resistor) is needed.</span></label></li>
+    <li><label><input type="checkbox"><span><b>Knob</b> (3 wires). Hold it with the knob facing you and the
+      three pins pointing down: <b>left pin</b> → GND rail · <b>middle pin</b> → <span class="pin">GPIO3</span> ·
+      <b>right pin</b> → 3V3 rail. (Use the 3V3 rail, never 5V.)</span></label></li>
+    <li><label><input type="checkbox"><span><i>Optional:</i> a 220–470 µF capacitor across the 3V3 and GND
+      rails near the DevKit (striped leg → GND). It protects against power dips when Wi-Fi transmits.</span></label></li>
+    <li><label><input type="checkbox"><span><i>Optional, needs a multimeter:</i> in beep mode, touch the probe's
+      metal sheath and each thermocouple wire in turn. Note whether either beeps (a "grounded" probe).</span></label></li>
+    <li><label><input type="checkbox"><span><b>Check before power:</b> no wire goes to <b>5V</b>; the
+      3V3 and GND rails aren't joined by a wire anywhere.</span></label></li>
+    <li><label><input type="checkbox"><span><b>Plug the DevKit into the Mac</b> with a data USB cable. A light
+      should come on. Leave it plugged in and tell Claude.</span></label></li>
+  </ol>
+  </div>
+
+  <h2>Every wire at a glance</h2>
+  <table>
+    <tr><th>From</th><th>To</th><th>Suggested colour</th></tr>
+    <tr><td>DevKit 3V3</td><td>3V3 rail</td><td><span class="sw" style="background:var(--v33)"></span>red</td></tr>
+    <tr><td>DevKit GND</td><td>GND rail</td><td><span class="sw" style="background:var(--gnd)"></span>black</td></tr>
+    <tr><td>Screen VCC · Chip VCC · Knob right pin · 10 kΩ (one end)</td><td>3V3 rail</td><td><span class="sw" style="background:var(--v33)"></span>red</td></tr>
+    <tr><td>Screen GND · Chip GND · Knob left pin · Button leg B</td><td>GND rail</td><td><span class="sw" style="background:var(--gnd)"></span>black</td></tr>
+    <tr><td>Screen SDA</td><td class="pin">GPIO0</td><td><span class="sw" style="background:var(--sda)"></span>blue</td></tr>
+    <tr><td>Screen SCL</td><td class="pin">GPIO1</td><td><span class="sw" style="background:var(--scl)"></span>yellow</td></tr>
+    <tr><td>Chip SCK</td><td class="pin">GPIO6</td><td><span class="sw" style="background:var(--sck)"></span>green</td></tr>
+    <tr><td>Chip SO</td><td class="pin">GPIO5</td><td><span class="sw" style="background:var(--so)"></span>purple</td></tr>
+    <tr><td>Chip CS + 10 kΩ (other end)</td><td class="pin">GPIO10</td><td><span class="sw" style="background:var(--cs)"></span>orange</td></tr>
+    <tr><td>Button leg A</td><td class="pin">GPIO7</td><td><span class="sw" style="background:var(--btn)"></span>any</td></tr>
+    <tr><td>Knob middle pin</td><td class="pin">GPIO3</td><td><span class="sw" style="background:var(--knob)"></span>any</td></tr>
+  </table>
+  <p class="sub" style="margin-top:8px">Wire colours don't matter electrically; matching them just makes checking easier.
+    The DevKit's own <b>BOOT</b> button is no longer used by the menu.</p>
+
+  <h2>How the controls work</h2>
+  <div class="grid2">
+    <div class="card">
+      <b>During a roast</b>
+      <ul>
+        <li>The screen shows the temperature. Turning the knob or tapping the button changes nothing.</li>
+        <li><b>Hold the button</b> about 1 second to open the settings menu.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <b>In the menu</b>
+      <ul>
+        <li><b>Turn the knob</b> to choose: a row in the list, a value, a page.</li>
+        <li><b>Tap the button</b> to open the chosen row, or to save a value.</li>
+        <li><b>Hold the button</b> to go back (or cancel an unsaved change).</li>
+        <li><b>Exit</b> at the bottom of the list returns to the temperature. The menu also closes by itself after 30 s.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout"><b>Knob goes the wrong way?</b> If turning it clockwise moves the list <i>up</i>,
+    swap the two outer knob wires (left ↔ right). Clockwise should move down the list and raise values.</div>
+  <div class="callout"><b>Factory reset at power-on:</b> hold the button while plugging in USB and keep holding
+    for 5 seconds.</div>
+</main>
+<script>
+  // Remember which steps are ticked, so a reload mid-wiring doesn't lose them.
+  const KEY = "coffeeprobe-wiring-steps-v2";
+  const boxes = [...document.querySelectorAll("#steps input")];
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { saved = []; }
+  boxes.forEach((b, i) => {
+    b.checked = !!saved[i];
+    b.addEventListener("change", () => {
+      try { localStorage.setItem(KEY, JSON.stringify(boxes.map(x => x.checked))); } catch (e) {}
+    });
+  });
+</script>
+</body>
+</html>

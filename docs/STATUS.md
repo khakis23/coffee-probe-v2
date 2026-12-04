@@ -3,7 +3,7 @@
 *The handoff between sessions. Agents update it at the end of every session; Tyler can read it any
 time to see where things stand.*
 
-**Last updated:** 2026-11-25 (Wednesday)
+**Last updated:** 2026-12-03 (Thursday)
 
 ## In plain English
 
@@ -18,6 +18,10 @@ the after-MVP overheat protection, the settings menu (with factory reset), crash
 diagnostics and screen burn-in protection are written too, and the staff quick-start card is drafted (`artisan/QUICKSTART.md`).
 **None of it has run on a wired board yet.** The wiring (#3) is still the thing that unblocks real testing. Tyler couldn't do it on
 Tuesday as planned, so all hardware checks are queued for when he can.
+
+**2026-12-03: one button and a knob instead of four buttons** (Tyler's request, D-014). Hold the button
+to open the menu; turn the knob to choose, tap to select or save, hold to go back. The wiring diagram
+for the whole probe (screen, thermocouple chip, button, knob) is `docs/wiring.html`; Tyler is wiring now.
 
 ## MVP plan (D-008)
 
@@ -39,6 +43,12 @@ the last three days.
 
 **M0–M2 code merged; M3 (Wi-Fi + Modbus) code merged.** Hardware checks for #12, #14 and #16 are
 pending (their issues stay open until they pass). Next: the M4 minimal screen for the MVP.
+
+## Merged on 2026-12-03
+
+| PR | Ticket | What it does |
+|---|---|---|
+| this | (D-014) | One button (GPIO7) and a knob (potentiometer on GPIO3, ADC1) replace UP/DOWN/OK/BACK. Absolute knob with pickup and hysteresis (`core/knob.hpp`), Exit row, Keep/Reset and Later/Restart chosen with the knob, offset in 0.5 °F steps. `components/buttons` → `components/controls`. `docs/wiring.html` |
 
 ## Merged on 2026-11-25
 
@@ -89,6 +99,9 @@ The MVP code is complete. Until the board is wired, post-MVP work that needs no 
    - stack high-water marks ≥ 25 % free (the UI task now also runs the menu)
    - #20: dimmed contrast readable up close; the one-pixel shift not noticeable
    - set the factory-default chip with Kconfig if it's a MAX6675 (staff can also change it in the menu)
+   - the knob (D-014): raw ADC at both ends (expect ~0 and 4095; the top saturates a little early),
+     no zone flicker with the knob still, clockwise = down the list. If the knob reads noisy, raise
+     `kZoneHysteresis` or add a 100 nF capacitor wiper–GND
    - #24: heat gun on the box until the banner, then TOO HOT; the panel keeps showing it during the
      sleep; the probe wakes and resumes once cool
 2. During #17 (Tyler's first Artisan session): check `artisan/SETUP.md` against the real screens, add
@@ -100,10 +113,9 @@ The MVP code is complete. Until the board is wired, post-MVP work that needs no 
    After #3: delete `components/bringup` once its analysis is done (firmware rule F2), and pick the
    shipping IDF version (#2).
 5. For the MVP tag on Saturday: `main` now also carries the post-MVP code (menu, overheat, diagnostics).
-   With no buttons wired the menu can't open; the BOOT button acts as BACK, which does nothing outside
-   the menu. If the first hardware run misbehaves, these are the newest suspects.
-4. Not done in #24: waking from the cooling sleep with a button (the buttons weren't in the firmware
-   then). Add it once #53 shows the buttons work.
+   With no button wired the menu can't open; the knob does nothing outside the menu. If the first hardware run misbehaves, these are the newest suspects.
+4. Not done in #24: waking from the cooling sleep with the button. Add it once #53 shows the button
+   works (GPIO7 can't wake the C3 from deep sleep; only GPIO0–5 can, so this needs a pin decision).
 
 ## Scope (confirmed with Tyler, D-007)
 
@@ -112,10 +124,11 @@ temperature only. The enclosure is Tyler's; this project delivers firmware, guid
 
 ## Waiting on Tyler
 
-- **#3 (TYLER), ready now**: wire the DevKit, thermocouple chip and screen (plain steps in the issue, about
-  45 min), then leave it plugged into the Mac. Everything hardware-related depends on it.
-- **#53 (TYLER), after the MVP, not urgent**: wire three buttons and walk through the settings menu and
-  factory reset (about 25 min).
+- **#3 (TYLER), in progress**: wire the DevKit, thermocouple chip, screen, button and knob following
+  `docs/wiring.html` (about 45 min), then leave it plugged into the Mac. Everything hardware-related
+  depends on it.
+- **#53 (TYLER), not urgent**: walk through the settings menu with the button and knob, and factory
+  reset (about 20 min).
 
 ## Known issues / notes
 

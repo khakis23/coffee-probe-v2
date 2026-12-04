@@ -72,7 +72,7 @@ mechanically. If a guard fires, the code is wrong: never edit a guard or add an 
 | `artisan/` | Staff-facing guides: `SETUP.md` (Artisan), `QUICKSTART.md` (the card by the roaster) | With the screens and Artisan |
 | `ideas.md` | Tyler's original requirements | Only with Tyler |
 | `CONTRIBUTING.md` | The human-facing summary of how the project runs | Rarely |
-| `components/` | `core` (pure logic), `board` (pins), `thermocouple`, `display`, `buttons`, `net`, `storage`, `health`, `bringup` (temporary diagnostics) | Code |
+| `components/` | `core` (pure logic), `board` (pins), `thermocouple`, `display`, `controls`, `net`, `storage`, `health`, `bringup` (temporary diagnostics) | Code |
 | `main/app_main.cpp` | Wiring only: init order and task creation | Code |
 | `test/host/` | doctest host tests for `core` | Code |
 | `scripts/` | `ci-local.sh`, `guards.sh`, `flash.sh`, `release.sh`, `serial_capture.py` | Rarely; guards need review |
