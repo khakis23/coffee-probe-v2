@@ -54,7 +54,7 @@ FIT_W = 0.6  # pack width clearance (total); sideways snugness comes from the pl
 FIT_L = 0.6  # pack length clearance (total); ribs take most of it (snug front-to-back matters)
 FIT_T = 0.5  # pack thickness clearance under the middle shell's floor
 RIB = 0.4  # crush ribs on the front wall: net front-to-back play = FIT_L - RIB = 0.2 mm
-NOTCH_PLAY = 1.5  # per side: plug width is a guess and the port position is ruler-measured (+-1 mm)
+NOTCH_PLAY = 2.5  # per side: a plug up to 19 mm and a port 1 mm off still clear (22 mm notch); narrow once measured
 BACK = 8.0  # back wall block: screws (>= 1 mm wall outside the counterbore) and the plug notch
 FRONT = 8.4  # front wall block: screws (>= 1 mm wall outside the counterbore) and the latch beam
 CORNER_R = 3.0  # rounded vertical outer corners
@@ -68,6 +68,7 @@ LATCH_BUMP = 1.0  # how far the bump reaches into the bay
 # Screws: M3 from underneath into the middle shell. Clearance hole + counterbore for the head.
 M3_CLEAR = 3.4
 M3_HEAD = 6.0
+SKIN = 0.4  # thicker than one 0.35 mm layer, so the slicer always keeps it
 M3_HEAD_DEPTH = 3.5  # head sunk this deep; screw length ~ (H - this) + 6..8 mm in the shell = M3x20
 
 # --- Derived --------------------------------------------------------------------------------
@@ -140,7 +141,10 @@ def tray(height: float = H) -> Part:
 
     # Screw holes and counterbores from underneath.
     for x, y in SCREWS:
-        body -= Pos(x, y, -1) * Cylinder(M3_CLEAR / 2, height + 2, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        # One-layer skin over the head recess: it prints as a plain bridge (a flat seat for the screw
+        # head) instead of a ring overhang. Push the screw through it on assembly (review 2026-12-09).
+        z_hole = M3_HEAD_DEPTH + SKIN
+        body -= Pos(x, y, z_hole) * Cylinder(M3_CLEAR / 2, height, align=(Align.CENTER, Align.CENTER, Align.MIN))
         body -= Pos(x, y, -1) * Cylinder(M3_HEAD / 2, M3_HEAD_DEPTH + 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
 
     return body

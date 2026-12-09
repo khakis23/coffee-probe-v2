@@ -37,8 +37,8 @@ KNOB_WIDEST = (3 / 16) * IN  # 4.8  "3/16ths is all"; knob 7/8 in tall from the 
 # --- Guesses (this card exists to check them) ---------------------------------------------
 WINDOW = (23.0, 12.0)  # lit area of a 0.96" 128x64 is about 21.7 x 10.9; centred on the board (guess)
 PEG_D = 1.8  # screen holes are usually 2.0-2.2 mm (M2)
-KNOB_HOLES = [5.5, 7.5, 9.9]  # knob is 3/16 in (4.8) wide; 9.9 is the lid's hole (room for the 0.1 in grid)
-BUTTON_HOLES = [13.5, 16.5, 17.8]  # cap is 1/2 in (12.7); 17.8 is the lid's hole (room for the 0.1 in grid)
+KNOB_HOLES = [5.5, 7.5, 10.4]  # knob is 3/16 in (4.8) wide; 10.4 is the lid's hole (room for the 0.1 in grid)
+BUTTON_HOLES = [13.5, 16.5, 18.3]  # cap is 1/2 in (12.7); 18.3 is the lid's hole (room for the 0.1 in grid)
 CABLE_NOTCHES = [3.0, 3.4, 3.8]
 
 # --- Design --------------------------------------------------------------------------------

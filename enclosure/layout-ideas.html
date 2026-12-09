@@ -54,16 +54,16 @@ The knob and button are soldered to the breadboard (button about 12.5 mm tall, k
 So the top is split in two, each part a flat plate that prints fast and needs no supports:
 <ul>
   <li><b>Front, low plate:</b> about 10 mm above the breadboard. The button's cap pokes about 2 mm through it and the knob's
-    stem about 12 mm. The knob is only 3/16" (4.8 mm) at its widest, so its hole is about 6.5 mm:
-    room for it landing a little off where it's soldered. Nothing for these two hangs from the lid any more: no wires to unplug.</li>
+    stem about 12 mm. Their holes (knob 10.4 mm, button 18.3 mm) leave room for where the board's hole grid
+    puts them. Nothing for these two hangs from the lid any more: no wires to unplug.</li>
   <li><b>Back, high plate:</b> high enough for the ESP32 with the screen above or beside it. The screen still mounts under this
     plate and plugs into the breadboard.</li>
   <li>The middle shell's side walls step down between them. The drawings below still show one flat lid.</li>
 </ul>
 Where to solder, measured on the breadboard with the USB end away from you. Parts can only sit on the
 board's 0.1" hole grid, so use the nearest hole: the openings for the USB-C plug, the knob and the button allow
-for being up to half a hole off in any direction (USB-C opening 15.5 mm wide, knob hole 8 mm, button hole 16 mm).
-<b>ESP32</b> with its USB-C flush with the back edge, centred ½" from the left edge;
+for being up to half a hole off in any direction (USB-C opening 16.3 mm wide, knob hole 10.4 mm, button hole 18.3 mm).
+<b>ESP32</b> with its USB-C flush with the back edge or just inside it (never sticking out past it), centred ½" from the left edge;
 <b>knob</b> ½" from the left edge and ¾" from the front edge; <b>button</b> ½" from the right edge and ¾" from the front edge;
 <b>thermocouple board</b> on the right, within 1½" of the back edge (under the hood; anything taller than about ¼" must stay in that back 1½"). Keep four small spots free at the long edges
 (about ⅛" in from the edge: 1½" from the back edge, and ⅜" from the front edge): the tops press the board down there.
@@ -93,6 +93,10 @@ for being up to half a hole off in any direction (USB-C opening 15.5 mm wide, kn
 </div>
 
 <!-- ============================================================ 1. SIDE SECTION -->
+<div class="callout red"><b>Read this first:</b> the drawings in sections 1–9 are the first proposal. Where they differ
+from <b>Update 2</b> above, Update 2 and the 3D files in <code>enclosure/</code> are right: knob and button soldered to the
+board, a two-height top (hood and plate), the box 98 × 67 × 50 mm.</div>
+
 <h2>1. Side view, cut through the middle</h2>
 <p>Looking at the box from its right side, cut in half. The back (USB end) is on the left of the drawing, the front
 (where you stand) on the right.</p>
@@ -345,9 +349,8 @@ for being up to half a hole off in any direction (USB-C opening 15.5 mm wide, kn
       probe wire is only a couple of centimetres long inside the box. Pull a small cable tie tight around the probe
       cable just inside the right wall: its head can't pass through the cable slot, so a yank on the cable pulls on the box,
       not on the screw terminal.</li>
-    <li><b>Screen, knob and button get plug-in headers</b> on the board (4, 3 and 2 pins). Their wires come down from
-      the lid through the <b>wire channel</b> on the left. Unplug three plugs and the lid is free.</li>
-    <li><b>Nothing tall under the knob and button</b> (the red circles). Their bodies hang down from the lid into that space.</li>
+    <li><b>The screen gets a 4-pin plug-in header</b> on the board; its wires come down from the hood. Unplug it and the
+      hood is free. <i>(Superseded: the knob and button are now soldered straight to the board; see Update 2.)</i></li>
     <li><b>Nothing metal near the antenna end</b> of the DevKit (pink stripes; the end opposite the USB), so the Wi-Fi reaches the laptop.</li>
     <li>The 10 kΩ resistor and the 100 µF capacitor from <code>docs/wiring.html</code> fit in the empty left strip.</li>
   </ul>

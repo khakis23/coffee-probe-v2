@@ -20,7 +20,7 @@ Run:  cadpy shell_and_top.py   ->  out/{shell,top-hood,top-plate}.{stl,step}
 
 from pathlib import Path
 
-from build123d import Align, Axis, Box, Cone, Cylinder, Pos, Rot, chamfer, export_step, export_stl, fillet
+from build123d import Align, Axis, Box, Cylinder, Pos, Rot, chamfer, export_step, export_stl, fillet
 
 from battery_tray import CORNER_R, IN, L, SCREWS, W, WALL, as_built, box
 from fit_card import BOSS_D, BOSS_H, PEG_D, PEG_H, RIM_GAP, RIM_H, RIM_W, SCREEN_BOARD, SCREEN_HOLES, WINDOW
@@ -51,7 +51,7 @@ USBC_PLUG = (12.3, 6.5)  # cable plug's rubber body (typical)
 GRID_HALF = 1.27
 BOARD_PLAY = 0.6  # board front stop gap; sideways play is 0.46 each side
 PRINT_SHRINK = 0.15
-ROUND_SLOP = GRID_HALF * 2**0.5 + BOARD_PLAY + PRINT_SHRINK  # 2.55, radial, for round holes
+ROUND_SLOP = ((GRID_HALF + 0.46) ** 2 + (GRID_HALF + BOARD_PLAY) ** 2) ** 0.5 + PRINT_SHRINK + 0.1  # 2.80, radial
 X_SLOP = GRID_HALF + 0.46 + PRINT_SHRINK + 0.1  # 1.98, sideways only, for the USB-C opening
 USBC_HOLE = (USBC_PLUG[0] + 2 * X_SLOP, 8.5)  # 16.3 wide; height isn't grid-dependent
 
@@ -77,8 +77,8 @@ BY0 = WALL + 0.5  # board back edge, against the back wall (USB-C reaches the ou
 ESP_X = BX0 + 0.5 * IN  # ESP centred 1/2 in from the left edge, USB-C flush with the back edge
 KNOB = (BX0 + 0.5 * IN, BY0 + BOARD_L - 0.75 * IN)  # 1/2 in from left, 3/4 in from front
 BUTTON = (BX0 + BOARD_W - 0.5 * IN, BY0 + BOARD_L - 0.75 * IN)  # 1/2 in from right, 3/4 in from front
-KNOB_HOLE = round(KNOB_W + 2 * ROUND_SLOP, 1)  # 9.9
-BUTTON_HOLE = round(BUTTON_CAP + 2 * ROUND_SLOP, 1)  # 17.8
+KNOB_HOLE = round(KNOB_W + 2 * ROUND_SLOP, 1)  # 10.4
+BUTTON_HOLE = round(BUTTON_CAP + 2 * ROUND_SLOP, 1)  # 18.3
 SCREEN_C = (37.0, 22.0)  # right of centre so the screen's pin plugs miss the ESP, even a grid step off
 PROBE_Y = 22.0  # probe cable exits the right wall here; thermocouple board goes nearby
 PROBE_SLOT = PROBE_CABLE + 0.4
@@ -95,6 +95,7 @@ HOOD_FINGERS = [(FINGER_X, 40.0), (W - FINGER_X, 40.0)]
 PLATE_FINGERS = [(FINGER_X, 88.0), (W - FINGER_X, 88.0)]
 FINGER = 3.4
 M3_PILOT, M3_CLEAR, M3_HEAD = 2.5, 3.4, 6.4
+SKIN = 0.4  # thicker than one 0.35 mm layer, so the slicer always keeps it
 
 
 def cyl(x, y, z0, d, h):
@@ -184,16 +185,17 @@ def top_hood():
             h += cyl(cx + dx, cy + dy, Z_HU - BOSS_H, BOSS_D, BOSS_H)
             h += cyl(cx + dx, cy + dy, Z_HU - BOSS_H - PEG_H, PEG_D, PEG_H)
 
-    # screw pipes: M3x20 from the top, head sunk ~4.5 mm, ~6.5 mm into the shell's columns.
-    # 9 mm pipes leave >= 1.1 mm around the head recess; the recess narrows in a 45-degree cone,
-    # so printed face-down it needs no bridge (review 2026-12-09).
+    # screw pipes: M3x20 from the top, head sunk 4 mm, ~7 mm into the shell's columns.
+    # 9 mm around the head recess (>= 1.1 mm walls), 6 mm lower down so the pipe stays clear of the
+    # ESP. A one-layer skin over the recess gives the head a flat seat and prints as a plain bridge
+    # with the hood face-down; push the screw through it on assembly (review 2026-12-09).
     outer = box(0, 0, Z_W, W, HOOD_L, Z_HT - Z_W)
+    z_wide = Z_HT - 4.0 - 2.0
     for x, y in HOOD_COLS:
-        h += cyl(x, y, Z_W, 9.0, Z_HT - Z_W) & outer
-        h -= cyl(x, y, Z_W - 1, M3_CLEAR, Z_HT - Z_W + 2)
+        h += cyl(x, y, Z_W, 6.0, z_wide - Z_W + 0.01) & outer
+        h += cyl(x, y, z_wide, 9.0, Z_HT - z_wide) & outer
+        h -= cyl(x, y, Z_W - 1, M3_CLEAR, Z_HT - 4.0 - SKIN - Z_W + 1)
         h -= cyl(x, y, Z_HT - 4.0, M3_HEAD, 5)
-        cone_h = (M3_HEAD - M3_CLEAR) / 2
-        h -= Pos(x, y, Z_HT - 4.0 - cone_h) * Cone(M3_CLEAR / 2, M3_HEAD / 2, cone_h + 0.01, align=CC)
 
     # fingers that hold the board down (0.2 mm above it)
     for x, y in HOOD_FINGERS:

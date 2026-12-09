@@ -24,11 +24,15 @@ PLA) and passed `print3d check`. **Nothing printed yet.** Order and times (estim
 |---|---|---|
 | battery-gauge | 19 min | 3 g |
 | fit-card | 42 min | 9 g |
-| battery-tray | 1 h 44 min | 28 g |
+| battery-tray | 1 h 43 min | 28 g |
 | shell | 2 h 11 min | 34 g |
-| top-hood | 1 h 21 min | 19 g |
-| top-plate | 44 min | 10 g |
+| top-hood | 1 h 17 min | 18 g |
+| top-plate | 43 min | 10 g |
 
 Box: about 98 x 67 x 50 mm. Hardware: 8 x M3x20 and 4 x M3x10 socket-head screws, a short USB-A to USB-C cable, a dab of glue for
-the screen pegs, a small cable tie pulled tight around the probe cable just inside the right wall (its head
-can't pass through the slot, so a tug never reaches the screw terminal).
+the screen pegs, a small cable tie (about 2.5 mm wide) pulled tight around the probe cable's outer jacket just inside the
+right wall, leaving 2-3 cm of slack to the screw terminal. Its head can't pass through the slot, so a tug stops at the
+wall. Check it: with the hood on, pull the cable firmly; it must not slide and the terminal wires must stay slack.
+
+Assembly notes: the 8 screw recesses (4 under the tray, 4 on top of the hood) are covered by a thin printed skin, so
+they print cleanly. Push each screw through its skin with a firm twist the first time.
