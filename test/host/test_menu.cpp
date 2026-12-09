@@ -64,6 +64,11 @@ void edit(Menu& m, Item item) {
     settle(m, centre(static_cast<int>(item), menu::kItemCount));
 }
 
+// The list row the knob points at, at `position`.
+Item row_at(uint16_t position) {
+    return static_cast<Item>(position * menu::kItemCount / (kKnobMax + 1));
+}
+
 std::string text(Item item, const Settings& s) {
     char buf[12];
     return std::string(menu::value_text(item, s, buf));
@@ -82,33 +87,78 @@ TEST_CASE("menu: only a hold opens it; the knob does nothing while closed") {
     CHECK(m.draft() == Settings{});
     CHECK(m.handle(kHold, 0) == Action::None);
     CHECK(m.mode() == Mode::List);
-    CHECK(m.cursor() == Item::TcChip);
+    CHECK(m.cursor() == row_at(900));  // Opens where the knob was left while closed.
 }
 
-TEST_CASE("menu: the knob picks up only after a real turn") {
+TEST_CASE("menu: the list opens where the knob points and follows it at once (#64)") {
     Menu m{Settings{}};
     m.knob(560, 0);
     m.handle(kHold, 0);
+    CHECK(m.cursor() == Item::Flip);  // 560 * 11 / 1001 = 6, before any further reading.
+    m.knob(560, 1);                   // Readings right after opening don't wait to settle.
+    CHECK(m.cursor() == Item::Flip);
     settle(m, 560);
-    CHECK(m.cursor() == Item::TcChip);  // Where the knob points (row 6) isn't taken yet.
-    m.knob(560 + core::kKnobPickup - 1, kT);
-    m.knob(560 - core::kKnobPickup + 1, kT);
-    CHECK(m.cursor() == Item::TcChip);
-    m.knob(600, kT);  // 600 * 11 / 1001 = 6.
+    m.knob(540, kT);  // Row 6 starts at 546; the 12 hysteresis margin holds it down to 534.
     CHECK(m.cursor() == Item::Flip);
-    m.knob(580, kT);  // Once picked up, small turns count.
-    CHECK(m.cursor() == Item::Flip);
-    m.knob(530, kT);  // 530 * 11 / 1001 = 5; row 6 starts at 546, minus the 12 margin = 534.
+    m.knob(530, kT);  // 530 * 11 / 1001 = 5.
     CHECK(m.cursor() == Item::Brightness);
+    m.knob(0, kT);
+    CHECK(m.cursor() == Item::TcChip);
 }
 
-TEST_CASE("menu: a knob never read before is anchored at its first reading") {
+TEST_CASE("menu: a list opened while the knob is still catching up ends on the row it settles on") {
+    // Codex review: the filtered knob may still be moving when an editor returns to the list.
+    Menu m{Settings{}};
+    m.knob(805, 0);   // Row 8 (Diagnostics) ends at 819...
+    m.handle(kHold, 0);
+    REQUIRE(m.cursor() == Item::Diagnostics);
+    m.knob(815, 20);  // ...within the hysteresis margin...
+    m.knob(825, 40);  // ...and settles in row 9.
+    CHECK(m.cursor() == Item::FactoryReset);
+    settle(m, 825);
+    m.knob(815, kT);  // Once settled, the margin holds the row again.
+    CHECK(m.cursor() == Item::FactoryReset);
+}
+
+TEST_CASE("menu: knob readings missed while the list opened still get the settling time") {
+    Menu m{Settings{}};
+    m.knob(805, 0);
+    m.handle(kHold, 0);
+    REQUIRE(m.cursor() == Item::Diagnostics);
+    m.knob(815, 500);  // The first reading after ADC errors, past the 200 ms...
+    m.knob(825, 510);  // ...but the catch-up still moves the row.
+    CHECK(m.cursor() == Item::FactoryReset);
+}
+
+TEST_CASE("menu: a turn within one row still keeps the menu open (Codex review)") {
+    Menu m{Settings{}};
+    m.knob(10, 0);
+    m.handle(kHold, 0);
+    m.knob(10 + core::kKnobPickup, menu::kIdleCloseMs - 1000);  // Still row 0.
+    REQUIRE(m.cursor() == Item::TcChip);
+    m.tick(menu::kIdleCloseMs);
+    CHECK(m.mode() == Mode::List);
+    m.knob(10 + core::kKnobPickup + 5, menu::kIdleCloseMs + 1000);  // Jitter doesn't count.
+    m.tick(2 * menu::kIdleCloseMs - 1000);
+    CHECK(m.mode() == Mode::Closed);
+}
+
+TEST_CASE("menu: a knob never read before leaves the list at the top until its first reading") {
     Menu m{Settings{}};
     m.handle(kHold, 0);
-    settle(m, 1000);
     CHECK(m.cursor() == Item::TcChip);
-    m.knob(900, kT);
-    CHECK(m.cursor() == static_cast<Item>(900 * 11 / 1001));
+    m.knob(900, 0);
+    CHECK(m.cursor() == row_at(900));
+}
+
+TEST_CASE("menu: back from an editor, the list shows the row the knob now points at") {
+    Menu m{Settings{}};
+    edit(m, Item::Offset);
+    turn_to(m, 40, 41);  // +10.0 F: the knob at the clockwise end.
+    REQUIRE(m.handle(kTap, 0) == Action::Save);
+    CHECK(m.mode() == Mode::List);
+    CHECK(m.cursor() == row_at(centre(40, 41)));
+    CHECK(m.cursor() == Item::Exit);
 }
 
 TEST_CASE("menu: the knob's ends are the list's ends; hold or Exit closes") {
@@ -126,7 +176,7 @@ TEST_CASE("menu: the knob's ends are the list's ends; hold or Exit closes") {
     CHECK(m.mode() == Mode::Closed);
 }
 
-TEST_CASE("menu: reopening starts at the top with the saved values") {
+TEST_CASE("menu: reopening starts where the knob points, with the saved values") {
     Menu m{Settings{}};
     edit(m, Item::Brightness);
     turn_to(m, 0, 4);  // Unsaved change.
@@ -134,7 +184,8 @@ TEST_CASE("menu: reopening starts at the top with the saved values") {
     CHECK(m.mode() == Mode::Closed);
     CHECK(m.draft() == m.settings());
     m.handle(kHold, 0);
-    CHECK(m.cursor() == Item::TcChip);
+    CHECK(m.cursor() == row_at(centre(0, 4)));
+    CHECK(m.draft() == m.settings());
 }
 
 TEST_CASE("menu: opening an editor shows the saved value until the knob turns") {
@@ -156,7 +207,7 @@ TEST_CASE("menu: hold cancels an edit") {
     CHECK(m.draft().display_flip);
     CHECK(m.handle(kHold, 0) == Action::None);
     CHECK(m.mode() == Mode::List);
-    CHECK(m.cursor() == Item::Flip);
+    CHECK(m.cursor() == row_at(centre(1, 2)));  // Where the editor left the knob.
     CHECK(m.settings() == start);
     CHECK(m.draft() == start);
 }
@@ -177,7 +228,7 @@ TEST_CASE("menu: saving a live setting returns Save and goes back to the list") 
     CHECK(m.handle(kTap, 0) == Action::Save);
     CHECK(m.mode() == Mode::List);
     CHECK(m.settings().offset_deci_f == 15);
-    CHECK(m.cursor() == Item::Offset);
+    CHECK(m.cursor() == row_at(centre(23, 41)));
 }
 
 TEST_CASE("menu: settings that need a restart ask for one") {
@@ -333,26 +384,33 @@ TEST_CASE("menu: a Wi-Fi power the menu doesn't offer shows as Custom until chan
     CHECK(m.draft().tx_power_qdbm == 0);
 }
 
-TEST_CASE("menu: diagnostics pages follow the knob; any press goes back") {
+TEST_CASE("menu: diagnostics shows the page the knob points at; any press goes back") {
     Menu m{Settings{}};
     open_at(m, Item::Diagnostics);
     CHECK(m.handle(kTap, 0) == Action::None);
     CHECK(m.mode() == Mode::Diagnostics);
-    CHECK(m.diagnostics_page() == 0);
+    // The knob is still on the Diagnostics row, in the last third of its travel.
+    CHECK(m.diagnostics_page() == centre(static_cast<int>(Item::Diagnostics), menu::kItemCount) *
+                                      menu::kDiagnosticsPages / (kKnobMax + 1));
+    CHECK(m.diagnostics_page() == 2);
     turn_to(m, 1, 3);
     CHECK(m.diagnostics_page() == 1);
-    turn_to(m, 2, 3);
-    CHECK(m.diagnostics_page() == 2);
     turn_to(m, 0, 3);
     CHECK(m.diagnostics_page() == 0);
+    turn_to(m, 2, 3);
+    CHECK(m.diagnostics_page() == 2);
     for (const auto e : {kTap, kHold}) {
-        turn_to(m, 2, 3);
+        turn_to(m, 1, 3);
         m.handle(e, 0);
         CHECK(m.mode() == Mode::List);
-        CHECK(m.cursor() == Item::Diagnostics);
+        CHECK(m.cursor() == row_at(centre(1, 3)));  // The list, too, is where the knob is.
+        m.knob(0, kT);
+        m.handle(kTap, 0);  // Row 0 opens the probe chip's editor, not diagnostics.
+        CHECK(m.mode() == Mode::Edit);
+        m.handle(kHold, 0);
+        turn_to(m, static_cast<int>(Item::Diagnostics), menu::kItemCount);
         m.handle(kTap, 0);
         REQUIRE(m.mode() == Mode::Diagnostics);
-        CHECK(m.diagnostics_page() == 0);  // Always opens on the first page.
     }
 }
 
@@ -372,9 +430,10 @@ TEST_CASE("menu: factory reset needs the knob on Reset and a tap") {
     CHECK(m.handle(kHold, 0) == Action::None);  // A hold always goes back.
     CHECK(m.mode() == Mode::List);
 
+    turn_to(m, static_cast<int>(Item::FactoryReset), menu::kItemCount);
     m.handle(kTap, 0);
     REQUIRE(m.mode() == Mode::ConfirmReset);
-    CHECK_FALSE(m.action_chosen());  // The choice doesn't carry over.
+    CHECK_FALSE(m.action_chosen());  // The choice doesn't carry over, though the knob is on Reset.
     turn_to(m, 1, 2);
     turn_to(m, 0, 2);
     CHECK_FALSE(m.action_chosen());
@@ -620,6 +679,8 @@ TEST_CASE("menu screen: diagnostics handles missing temperatures and a long vers
     in.state.uptime_s = 3 * 3600 + 7 * 60;
     open_at(m, Item::Diagnostics);
     m.handle(kTap, 0);
+    m.knob(0, kT);  // Page 1, which shows the temperatures.
+    REQUIRE(m.diagnostics_page() == 0);
     const Framebuffer fb = draw(in);
     in.state.cold_junction = core::DeciC{300};
     const Framebuffer fb2 = draw(in);
@@ -725,6 +786,8 @@ TEST_CASE("menu: a knob still settling when a page opens doesn't pick up (Codex 
     CHECK(m.handle(kTap, 1500) == Action::None);  // Keep: nothing erased.
     CHECK(m.mode() == Mode::List);
 
+    m.knob(centre(static_cast<int>(Item::FactoryReset), menu::kItemCount), 1600);
+    REQUIRE(m.cursor() == Item::FactoryReset);
     m.handle(kTap, 2000);
     REQUIRE(m.mode() == Mode::ConfirmReset);
     settle(m, 970, 2000 + kT);

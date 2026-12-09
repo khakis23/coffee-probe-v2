@@ -13,6 +13,7 @@ All notable changes. Each release lists what changed for the probe, in plain wor
 - Overheat protection: BOX TOO HOT: MOVE IT warning; TOO HOT and a 1-minute cooling sleep when critical (#24)
 - Settings menu: probe chip, grounded tip, offset, Wi-Fi channel and power, brightness, flip, show password, diagnostics, factory reset; hold the button at power-on for 5 s to reset (#23, #22)
 - Controls are one button and a knob instead of four buttons: hold the button to open the menu, turn the knob to choose, tap to select or save, hold to go back. The offset now moves in 0.5 °F steps. Wiring diagram in `docs/wiring.html` (D-014)
+- The settings list and diagnostics pages open where the knob points instead of at the top; editors still show the saved value until the knob turns (#64, D-016)
 - Diagnostics pages: firmware version, uptime, temperatures, restart reasons and counts, power dips, crash record, address, Artisan connections, memory (#20, #25)
 - Check USB cable/power warning and lower Wi-Fi power after repeated power dips, clearing by itself (#25)
 - Restarts itself after a freeze or crash (#6, #25)
@@ -28,6 +29,7 @@ All notable changes. Each release lists what changed for the probe, in plain wor
 - Bring-up diagnostics firmware for identifying the hardware (#2)
 - Fault-test builds that freeze or crash on purpose for the fault-injection tests, refused in CI and releases (#26)
 - Release script that builds one flashable file per board, and a flashing guide (#28)
+- `scripts/serial_capture.py` no longer restarts the probe when it opens the USB port (#64)
 
 Nothing has been tested on a wired probe yet; hardware results will be noted here.
 

@@ -179,16 +179,32 @@ uint8_t choice_index(Item item, const Settings& s) {
     return 0;
 }
 
+namespace {
+
+// The knob is a potentiometer, so where it points is the choice: pages that only move around
+// (the list, the diagnostics pages) show it from the moment they open (#64). Pages that change
+// something (an editor, the Keep/Reset and Later/Restart prompts) wait for a turn ("pickup"),
+// so opening one never changes a setting or arms an action by itself.
+bool follows_knob_at_once(Mode mode) { return mode == Mode::List || mode == Mode::Diagnostics; }
+
+}  // namespace
+
 void Menu::enter(Mode mode, uint32_t now_ms) {
     mode_ = mode;
     entered_ms_ = now_ms;
     settle_samples_ = 0;
-    // Pickup: the knob does nothing on the new page until it is turned from where it is now.
     anchored_ = knob_seen_;
     knob_anchor_ = knob_position_;
-    knob_live_ = false;
+    knob_live_ = follows_knob_at_once(mode);
+    activity_primed_ = knob_seen_;
+    activity_ref_ = knob_position_;
     zone_ = kNoZone;
     action_chosen_ = false;
+    if (knob_live_ && knob_seen_) {
+        // Drawn at the knob's position from the first frame, not after the next reading.
+        zone_ = knob_zone(knob_position_, zone_count(), kNoZone);
+        choose(zone_);
+    }
 }
 
 Action Menu::handle(ButtonEvent event, uint32_t now_ms) {
@@ -288,6 +304,15 @@ void Menu::knob(uint16_t position, uint32_t now_ms) {
     if (mode_ == Mode::Closed) {
         return;
     }
+    // A real turn keeps the menu open even when it stays within one row or value (Codex review:
+    // the list no longer has a pickup turn that counted as input).
+    if (!activity_primed_) {
+        activity_primed_ = true;
+        activity_ref_ = knob_position_;
+    } else if (std::abs(static_cast<int>(knob_position_) - activity_ref_) >= kKnobPickup) {
+        activity_ref_ = knob_position_;
+        last_input_ms_ = now_ms;
+    }
     if (!anchored_) {
         // The first reading since this page opened (the knob was never read before).
         anchored_ = true;
@@ -310,7 +335,16 @@ void Menu::knob(uint16_t position, uint32_t now_ms) {
     if (zones == 0) {
         return;
     }
-    const uint8_t zone = knob_zone(knob_position_, zones, zone_);
+    // A page that follows the knob at once may open while the filtered position is still
+    // catching up with a turn made on the previous page. Until it has settled (the same time and
+    // reading count as pickup), track the plain zone, so hysteresis can't hold a row the knob has
+    // already left (Codex review).
+    const bool settling = now_ms - entered_ms_ < kKnobSettleMs ||
+                          settle_samples_ < kKnobSettleSamples;
+    if (settling && settle_samples_ < kKnobSettleSamples) {
+        ++settle_samples_;
+    }
+    const uint8_t zone = knob_zone(knob_position_, zones, settling ? kNoZone : zone_);
     if (zone == zone_) {
         return;
     }

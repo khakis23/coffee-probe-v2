@@ -113,9 +113,11 @@ carries out what the menu returns.
 - **Hold the button** (0.8 s) to open it, so a stray tap never hides the temperature mid-roast. The
   knob does nothing while the menu is closed. In the menu the **knob chooses** (row, value, page,
   Keep/Reset), a **tap selects or saves**, a **hold goes back or cancels**. The knob is absolute
-  (counter-clockwise end = top of the list, lowest value), with *pickup*: on each page it changes
-  nothing until turned about 11° (`core::kKnobPickup`), so opening a page never changes a value by
-  itself. Zones have hysteresis (`core::knob_zone`). 30 s without input closes the menu and drops an
+  (counter-clockwise end = top of the list, lowest value). The list and the diagnostics pages show
+  where it points from the moment they open (D-016). An editor and the Keep/Reset and Later/Restart
+  prompts use *pickup*: they show the saved value or the safe choice until the knob turns about 11°
+  (`core::kKnobPickup`), so opening one never changes a value or arms an action by itself. Zones
+  have hysteresis (`core::knob_zone`). 30 s without input closes the menu and drops an
   unsaved edit. TOO HOT closes it.
 - Items: Probe chip, Grounded tip, Offset (±10.0 °F in 0.5 °F steps), Wi-Fi channel (1/6/11),
   Wi-Fi power (Auto/Low/Medium/High, capped at the board's limit), Brightness (1–4), Flip screen, Show
