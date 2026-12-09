@@ -32,11 +32,12 @@ SCREEN_BOARD = (1 + 1 / 8) * IN  # 28.6  square board
 SCREEN_HOLES = (15 / 16) * IN  # 23.8  hole centre to centre, assumed the same across and down
 SCREEN_VIEW = (1.0 * IN, 0.5 * IN)  # 25.4 x 12.7 "screen itself, about"
 PROBE_CABLE = 3.0  # "slightly less than 1/8 in"
+KNOB_WIDEST = (3 / 16) * IN  # 4.8  "3/16ths is all"; knob 7/8 in tall from the board, soldered to it
 
 # --- Guesses (this card exists to check them) ---------------------------------------------
 WINDOW = (23.0, 12.0)  # lit area of a 0.96" 128x64 is about 21.7 x 10.9; centred on the board (guess)
 PEG_D = 1.8  # screen holes are usually 2.0-2.2 mm (M2)
-KNOB_HOLES = [3.5, 7.5, 9.5]  # bare 1/8 in stem, M7 collar, 3/8 in collar
+KNOB_HOLES = [5.5, 6.5, 7.5]  # Tyler: widest part 3/16 in (4.8); extra room for where it lands when soldered
 BUTTON_HOLES = [12.5, 13.5, 16.5]  # "exactly 1/2 in": collar, cap, or a 16 mm button
 CABLE_NOTCHES = [3.0, 3.4, 3.8]
 
