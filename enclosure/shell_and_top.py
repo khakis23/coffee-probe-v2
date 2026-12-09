@@ -103,6 +103,9 @@ def round_corners(part, corners, r=CORNER_R):
     return fillet(edges, r)
 
 
+USBC_UP = 2.5  # extra room above: the ESP may sit 2.5 mm higher on its header spacer
+
+
 def usbc_cut(z0, z1):
     w = USBC_HOLE[0]
     return box(ESP_X - w / 2, -1, z0, w, WALL + 1.5, z1 - z0)
@@ -116,7 +119,6 @@ def shell():
     # tray screws come up from underneath into these bosses; their tops hold the board too
     for x, y in SCREWS:
         s += cyl(x, y, 0, 6.6, Z_BB)  # 6.0 would touch the side walls exactly (bad mesh)
-        s -= cyl(x, y, -1, M3_PILOT, 1 + 7.0)
 
     # ribs under the board's long edges
     for y in RIB_YS:
@@ -127,6 +129,11 @@ def shell():
     for x, y in HOOD_COLS + PLATE_COLS:
         x0 = 1.0 if x < W / 2 else W - 6.6
         s += box(x0, y - 3.5, 0, 5.6, 7, Z_W)
+
+    # screw pilots, cut last so no rib or column fills them (review 2026-12-09: the back ribs did)
+    for x, y in SCREWS:
+        s -= cyl(x, y, -1, M3_PILOT, 1 + 7.0)
+    for x, y in HOOD_COLS + PLATE_COLS:
         s -= cyl(x, y, Z_W - 10, M3_PILOT, 11)
 
     # USB-C opening in the back wall, open at the top (the hood's back wall finishes it)
@@ -177,7 +184,7 @@ def top_hood():
         h += Pos(x, y, Z_BT + 0.2) * Box(FINGER, FINGER, Z_HU - Z_BT - 0.2, align=CC)
 
     # top half of the USB-C opening, and a tongue that holds the probe cable in its notch
-    h -= usbc_cut(Z_W - 1, USBC_Z + USBC_HOLE[1] / 2)
+    h -= usbc_cut(Z_W - 1, USBC_Z + USBC_HOLE[1] / 2 + USBC_UP)
     h += box(W - WALL, PROBE_Y - (PROBE_SLOT - 0.4) / 2, Z_W - 0.8, WALL, PROBE_SLOT - 0.4, 0.81)
     return h
 
