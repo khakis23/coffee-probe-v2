@@ -54,9 +54,9 @@ FIT_W = 0.6  # pack width clearance (total); sideways snugness comes from the pl
 FIT_L = 0.6  # pack length clearance (total); ribs take most of it (snug front-to-back matters)
 FIT_T = 0.5  # pack thickness clearance under the middle shell's floor
 RIB = 0.4  # crush ribs on the front wall: net front-to-back play = FIT_L - RIB = 0.2 mm
-NOTCH_PLAY = 0.5  # per side, around the plug body
-BACK = 7.0  # back wall block (room for the screws and the plug notch)
-FRONT = 7.4  # front wall block (screws and the latch beam)
+NOTCH_PLAY = 1.5  # per side: plug width is a guess and the port position is ruler-measured (+-1 mm)
+BACK = 8.0  # back wall block: screws (>= 1 mm wall outside the counterbore) and the plug notch
+FRONT = 8.4  # front wall block: screws (>= 1 mm wall outside the counterbore) and the latch beam
 CORNER_R = 3.0  # rounded vertical outer corners
 
 # Latch: a beam cut free from the front block, flexing in Y (strong in-plane direction).
@@ -127,7 +127,16 @@ def tray(height: float = H) -> Part:
         close=True,
     )
     z0 = FLOOR + 0.5  # gap under the bump so it doesn't fuse to the floor
-    body += Pos(0, 0, z0) * extrude(make_face(bump), amount=height - z0 - 1.0)
+    bump_solid = Pos(0, 0, z0) * extrude(make_face(bump), amount=height - z0 - 1.0)
+    # 45-degree underside, so the bump grows out of the beam instead of starting as a ledge
+    under = Polyline(
+        (beam_y0 + 0.01, z0 - 0.01),
+        (beam_y0 - 3.0, z0 - 0.01),
+        (beam_y0 - 3.0, z0 + 3.0),
+        close=True,
+    )
+    bump_solid -= Pos(-1, 0, 0) * extrude(Plane.YZ * make_face(under), amount=PACK_X0 + 2)
+    body += bump_solid
 
     # Screw holes and counterbores from underneath.
     for x, y in SCREWS:

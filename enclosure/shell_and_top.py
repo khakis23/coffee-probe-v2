@@ -20,7 +20,7 @@ Run:  cadpy shell_and_top.py   ->  out/{shell,top-hood,top-plate}.{stl,step}
 
 from pathlib import Path
 
-from build123d import Align, Axis, Box, Cylinder, Pos, Rot, chamfer, export_step, export_stl, fillet
+from build123d import Align, Axis, Box, Cone, Cylinder, Pos, Rot, chamfer, export_step, export_stl, fillet
 
 from battery_tray import CORNER_R, IN, L, SCREWS, W, WALL, as_built, box
 from fit_card import BOSS_D, BOSS_H, PEG_D, PEG_H, RIM_GAP, RIM_H, RIM_W, SCREEN_BOARD, SCREEN_HOLES, WINDOW
@@ -45,10 +45,15 @@ USBC_PORT_H = 3.2  # USB-C socket height (standard)
 USBC_PLUG = (12.3, 6.5)  # cable plug's rubber body (typical)
 
 # Parts soldered to the breadboard can only sit on its 0.1 in (2.54 mm) hole grid, and where that
-# grid starts relative to the board's edge isn't known. So anything lined up with a soldered part
-# gets up to half a pitch (1.27 mm) of error in X and Y; openings allow 1.6 mm each way.
-GRID_SLOP = 1.6
-USBC_HOLE = (USBC_PLUG[0] + 2 * GRID_SLOP, 8.5)  # 15.5 wide; height isn't grid-dependent
+# grid starts relative to the board's edge isn't known: up to half a pitch (1.27 mm) off in X and
+# in Y, so 1.8 mm on the diagonal. The board itself can shift ~0.5 mm in its pocket, and printed
+# holes come out ~0.15 mm small on the radius. Openings allow for all of it (review 2026-12-09).
+GRID_HALF = 1.27
+BOARD_PLAY = 0.6  # board front stop gap; sideways play is 0.46 each side
+PRINT_SHRINK = 0.15
+ROUND_SLOP = GRID_HALF * 2**0.5 + BOARD_PLAY + PRINT_SHRINK  # 2.55, radial, for round holes
+X_SLOP = GRID_HALF + 0.46 + PRINT_SHRINK + 0.1  # 1.98, sideways only, for the USB-C opening
+USBC_HOLE = (USBC_PLUG[0] + 2 * X_SLOP, 8.5)  # 16.3 wide; height isn't grid-dependent
 
 # --- Design ----------------------------------------------------------------------------------
 FLOOR = 2.0
@@ -72,8 +77,8 @@ BY0 = WALL + 0.5  # board back edge, against the back wall (USB-C reaches the ou
 ESP_X = BX0 + 0.5 * IN  # ESP centred 1/2 in from the left edge, USB-C flush with the back edge
 KNOB = (BX0 + 0.5 * IN, BY0 + BOARD_L - 0.75 * IN)  # 1/2 in from left, 3/4 in from front
 BUTTON = (BX0 + BOARD_W - 0.5 * IN, BY0 + BOARD_L - 0.75 * IN)  # 1/2 in from right, 3/4 in from front
-KNOB_HOLE = KNOB_W + 2 * GRID_SLOP  # 8.0
-BUTTON_HOLE = BUTTON_CAP + 2 * GRID_SLOP  # 15.9
+KNOB_HOLE = round(KNOB_W + 2 * ROUND_SLOP, 1)  # 9.9
+BUTTON_HOLE = round(BUTTON_CAP + 2 * ROUND_SLOP, 1)  # 17.8
 SCREEN_C = (37.0, 22.0)  # right of centre so the screen's pin plugs miss the ESP, even a grid step off
 PROBE_Y = 22.0  # probe cable exits the right wall here; thermocouple board goes nearby
 PROBE_SLOT = PROBE_CABLE + 0.4
@@ -125,6 +130,12 @@ def shell():
         s += box(1, y - 2, 0, BX0 + 3.5 - 1, 4, Z_BB)
         s += box(BX0 + BOARD_W - 3.5, y - 2, 0, W - 1 - (BX0 + BOARD_W - 3.5), 4, Z_BB)
 
+    # stops at the front edge, so the board can't slide forward and push the knob and button
+    # against their holes (review 2026-12-09)
+    stop_y = BY0 + BOARD_L + BOARD_PLAY
+    for x in (12.0, 45.0):
+        s += box(x - 2, stop_y, 0, 4, L - WALL - stop_y + 0.01, Z_BT + 2.0)
+
     # screw columns for the hood and the plate
     for x, y in HOOD_COLS + PLATE_COLS:
         x0 = 1.0 if x < W / 2 else W - 6.6
@@ -173,11 +184,16 @@ def top_hood():
             h += cyl(cx + dx, cy + dy, Z_HU - BOSS_H, BOSS_D, BOSS_H)
             h += cyl(cx + dx, cy + dy, Z_HU - BOSS_H - PEG_H, PEG_D, PEG_H)
 
-    # screw pipes: M3x20 from the top, head sunk 4 mm, ~7 mm into the shell's columns
+    # screw pipes: M3x20 from the top, head sunk ~4.5 mm, ~6.5 mm into the shell's columns.
+    # 9 mm pipes leave >= 1.1 mm around the head recess; the recess narrows in a 45-degree cone,
+    # so printed face-down it needs no bridge (review 2026-12-09).
+    outer = box(0, 0, Z_W, W, HOOD_L, Z_HT - Z_W)
     for x, y in HOOD_COLS:
-        h += cyl(x, y, Z_W, 7.0, Z_HT - Z_W)
+        h += cyl(x, y, Z_W, 9.0, Z_HT - Z_W) & outer
         h -= cyl(x, y, Z_W - 1, M3_CLEAR, Z_HT - Z_W + 2)
         h -= cyl(x, y, Z_HT - 4.0, M3_HEAD, 5)
+        cone_h = (M3_HEAD - M3_CLEAR) / 2
+        h -= Pos(x, y, Z_HT - 4.0 - cone_h) * Cone(M3_CLEAR / 2, M3_HEAD / 2, cone_h + 0.01, align=CC)
 
     # fingers that hold the board down (0.2 mm above it)
     for x, y in HOOD_FINGERS:

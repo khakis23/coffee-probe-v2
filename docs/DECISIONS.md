@@ -199,10 +199,11 @@ LulzBot Mini 1, powered by a USB power bank. Layout agreed from `enclosure/layou
 (Tyler: "we good to build the print files?"):
 
 - **Three printed layers, stacked**: battery tray at the bottom, the solderable breadboard (ESP and
-  thermocouple chip) in a middle shell, and a lid. About 96 × 67 × 49 mm. Battery beside the board
+  thermocouple chip) in a middle shell, and a top. About 98 × 67 × 50 mm. Battery beside the board
   would be about 125 × 95 mm, near the printer's limit.
-- **Screen, knob and button mount on the lid** and plug into headers on the breadboard, so the lid
-  comes off and the screen needs no stilts.
+- **The screen mounts under the top** and plugs into the breadboard. (Updated the same day: the knob
+  and button are soldered to the breadboard and poke through holes in the top, so the top is in two
+  heights: a low plate over the controls, a higher hood over the screen and ESP.)
 - **Both USB ports on the back end**; a short USB-A to USB-C cable outside the back powers the probe.
 - **Battery slides in through the open left side** (Tyler's idea). The USB-A plug sits in a notch in
   the back wall, so the pack can't slide out while plugged in; a front stop with crush ribs keeps it
@@ -212,5 +213,6 @@ LulzBot Mini 1, powered by a USB power bank. Layout agreed from `enclosure/layou
   moment, which restarts the probe. To check on the bench: the bank must not switch itself off at the
   probe's load over a full roast.
 
-Only the battery tray is modelled so far. The middle shell and lid wait for measurements of the
-DevKit, screen, button, knob and cables (`enclosure/layout-ideas.html` section 10).
+All parts are modelled (`enclosure/`, see its README): tray, middle shell, top hood, top plate, plus a
+battery gauge and a fit card to print first. Reviewed by Codex; not printed yet. The print host that
+streams G-code to the printer is not part of this project (`khakis23/3d-prints`).

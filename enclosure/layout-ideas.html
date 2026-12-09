@@ -46,7 +46,7 @@
 Drawings are to scale, in millimetres, built from your measurements.
 <span class="tbd">Orange numbers are my guesses</span> until you measure them (the list is at the bottom).</p>
 <div class="callout green"><b>Update, 2026-12-09:</b> layout agreed, and the battery tray is modelled
-(<code>enclosure/battery_tray.py</code>). The box grew to <b>96 mm long</b> (3.8"): the back and front walls of the
+(<code>enclosure/battery_tray.py</code>). The box grew to <b>98 mm long</b> (3.9"): the back and front walls of the
 tray are thicker, to hold the screws and the latch. The drawings below still show 93.4 mm.</div>
 
 <div class="callout green"><b>Update 2, 2026-12-09: two heights, and the controls stay on the board.</b>
@@ -342,8 +342,9 @@ for being up to half a hole off in any direction (USB-C opening 15.5 mm wide, kn
     <li><b>Solder the DevKit straight to the breadboard</b>, no socket. It's about 9 mm lower and can't shake loose.
       The catch: swapping it later means desoldering.</li>
     <li><b>The thermocouple chip board goes on the right edge</b> with its screw terminal facing the right wall, so the
-      probe wire is only a couple of centimetres long inside the box. A plastic clamp on the wall grips the probe
-      cable, so a yank on the cable pulls on the box, not on the screw terminal.</li>
+      probe wire is only a couple of centimetres long inside the box. Pull a small cable tie tight around the probe
+      cable just inside the right wall: its head can't pass through the cable slot, so a yank on the cable pulls on the box,
+      not on the screw terminal.</li>
     <li><b>Screen, knob and button get plug-in headers</b> on the board (4, 3 and 2 pins). Their wires come down from
       the lid through the <b>wire channel</b> on the left. Unplug three plugs and the lid is free.</li>
     <li><b>Nothing tall under the knob and button</b> (the red circles). Their bodies hang down from the lid into that space.</li>
@@ -569,10 +570,9 @@ for being up to half a hole off in any direction (USB-C opening 15.5 mm wide, kn
 <ul>
   <li><b>Material: PETG, not PLA.</b> PLA starts to soften around 55 °C. Beside a roaster, or left on a hot surface,
     the box can get that warm and slowly warp, loosening the battery lock. PETG is good to about 75 °C and your printer is set up for it.</li>
-  <li><b>Joining:</b> the tray screws to the shell from underneath (4 short screws), and the lid screws on from the top
-    (4 short screws). That means 8 × M3 screws about 10 mm long, threaded straight into plastic (no extra hardware), or into brass
-    heat-set inserts if you have them. Rubber feet on the bottom stop it walking around when the roaster vibrates.</li>
-  <li>Each part should fit the LulzBot's bed easily (largest about 94 × 67 mm).</li>
+  <li><b>Joining:</b> the tray screws to the shell from underneath (4 short screws), and the two top pieces screw on from above.
+    That means 8 × M3×20 mm socket-head screws (tray and hood) and 4 × M3×10 mm (top plate), threaded straight into plastic. Rubber feet on the bottom stop it walking around when the roaster vibrates.</li>
+  <li>Each part should fit the LulzBot's bed easily (largest about 98 × 67 mm).</li>
 </ul>
 
 <!-- ============================================================ 8. NOTES -->
@@ -586,7 +586,7 @@ for being up to half a hole off in any direction (USB-C opening 15.5 mm wide, kn
   <tr><td>Heat: the box near a roaster, with a lithium battery inside.</td>
     <td>PETG; a few small vent slots near the ESP (small, so chaff stays out); keep the box off the roaster's hot
       surfaces. The probe already warns "BOX TOO HOT: MOVE IT".</td></tr>
-  <tr><td>Probe cable yanked.</td><td>Clamp it to the wall inside the box (zip tie through a printed anchor) so the screw terminal never feels the pull.</td></tr>
+  <tr><td>Probe cable yanked.</td><td>A cable tie pulled tight around the cable just inside the wall: its head can't pass through the slot, so the screw terminal never feels the pull.</td></tr>
   <tr><td>Vibration loosening things.</td><td>Screws, not snap fits; DevKit soldered, not socketed; the lid's plugs held with a dab of hot glue once it all works.</td></tr>
   <tr><td>Wi-Fi range from inside the box.</td><td>Plastic is fine for Wi-Fi. Keep the antenna end of the DevKit clear of wires, the screen board and the battery's edge.</td></tr>
 </table>

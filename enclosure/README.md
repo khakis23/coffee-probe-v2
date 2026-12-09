@@ -23,11 +23,12 @@ PLA) and passed `print3d check`. **Nothing printed yet.** Order and times (estim
 | Part | Time | PLA |
 |---|---|---|
 | battery-gauge | 19 min | 3 g |
-| fit-card | 40 min | 9 g |
-| battery-tray | 1 h 43 min | 27 g |
-| shell | 2 h 6 min | 33 g |
-| top-hood | 1 h 17 min | 18 g |
+| fit-card | 42 min | 9 g |
+| battery-tray | 1 h 44 min | 28 g |
+| shell | 2 h 11 min | 34 g |
+| top-hood | 1 h 21 min | 19 g |
 | top-plate | 44 min | 10 g |
 
-Hardware: 8 x M3x20 and 4 x M3x10 socket-head screws, a short USB-A to USB-C cable, a dab of glue for
-the screen pegs, a small cable tie for the probe cable.
+Box: about 98 x 67 x 50 mm. Hardware: 8 x M3x20 and 4 x M3x10 socket-head screws, a short USB-A to USB-C cable, a dab of glue for
+the screen pegs, a small cable tie pulled tight around the probe cable just inside the right wall (its head
+can't pass through the slot, so a tug never reaches the screw terminal).

@@ -37,18 +37,19 @@ KNOB_WIDEST = (3 / 16) * IN  # 4.8  "3/16ths is all"; knob 7/8 in tall from the 
 # --- Guesses (this card exists to check them) ---------------------------------------------
 WINDOW = (23.0, 12.0)  # lit area of a 0.96" 128x64 is about 21.7 x 10.9; centred on the board (guess)
 PEG_D = 1.8  # screen holes are usually 2.0-2.2 mm (M2)
-KNOB_HOLES = [5.5, 6.5, 7.5]  # Tyler: widest part 3/16 in (4.8); extra room for where it lands when soldered
-BUTTON_HOLES = [12.5, 13.5, 16.5]  # "exactly 1/2 in": collar, cap, or a 16 mm button
+KNOB_HOLES = [5.5, 7.5, 9.9]  # knob is 3/16 in (4.8) wide; 9.9 is the lid's hole (room for the 0.1 in grid)
+BUTTON_HOLES = [13.5, 16.5, 17.8]  # cap is 1/2 in (12.7); 17.8 is the lid's hole (room for the 0.1 in grid)
 CABLE_NOTCHES = [3.0, 3.4, 3.8]
 
 # --- Design --------------------------------------------------------------------------------
-LID_T = 1.6  # thinner than the 2.5 mm lid, to print fast; holes and fit test the same
+LID_T = 1.6  # thinner than the 2.5 mm lid, to print fast; the holes test the same
+SCREEN_T = 2.5  # but the screen section is lid-thick, so the window reads like the real hood's
 RIM_GAP = 0.6  # board outline clearance (total)
 RIM_W = 1.2
 RIM_H = 2.5
 BOSS_D, BOSS_H = 4.5, 1.2  # board rests here only if the glass is thinner than this
 PEG_H = 3.0
-WIN_CHAMFER = 0.8  # bevel on the outer face so the picture reads at an angle
+WIN_CHAMFER = 1.0  # same bevel as the hood's window
 LABEL_H, LABEL_T = 3.5, 0.6
 
 W, H = 104.0, 50.0
@@ -64,9 +65,12 @@ def label(txt: str, x: float, y: float):
 def fit_card():
     plate = Box(W, H, LID_T, align=(Align.MIN, Align.MIN, Align.MIN))
     cx, cy = SCR_C
+    inner = SCREEN_BOARD + RIM_GAP
+    outer = inner + 2 * RIM_W
+    plate += Pos(cx, cy, 0) * Box(outer, outer, SCREEN_T, align=(Align.CENTER, Align.CENTER, Align.MIN))
 
     # screen window, bevelled on the outer face (Z=0)
-    win = Pos(cx, cy, 0) * Box(*WINDOW, LID_T, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    win = Pos(cx, cy, -0.5) * Box(*WINDOW, SCREEN_T + 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
     plate -= win
     bottom_edges = plate.edges().filter_by(
         lambda e: abs(e.center().Z) < 0.01
@@ -76,18 +80,16 @@ def fit_card():
     plate = chamfer(bottom_edges, WIN_CHAMFER)
 
     # rim around the board, on the inside face
-    inner = SCREEN_BOARD + RIM_GAP
-    outer = inner + 2 * RIM_W
-    rim = Pos(cx, cy, LID_T) * Box(outer, outer, RIM_H, align=(Align.CENTER, Align.CENTER, Align.MIN))
-    rim -= Pos(cx, cy, LID_T) * Box(inner, inner, RIM_H, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    rim = Pos(cx, cy, SCREEN_T) * Box(outer, outer, RIM_H, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    rim -= Pos(cx, cy, SCREEN_T) * Box(inner, inner, RIM_H, align=(Align.CENTER, Align.CENTER, Align.MIN))
     plate += rim
 
     # bosses + pegs through the board's 4 holes
     h = SCREEN_HOLES / 2
     for dx in (-h, h):
         for dy in (-h, h):
-            plate += Pos(cx + dx, cy + dy, LID_T) * Cylinder(BOSS_D / 2, BOSS_H, align=(Align.CENTER, Align.CENTER, Align.MIN))
-            plate += Pos(cx + dx, cy + dy, LID_T + BOSS_H) * Cylinder(PEG_D / 2, PEG_H, align=(Align.CENTER, Align.CENTER, Align.MIN))
+            plate += Pos(cx + dx, cy + dy, SCREEN_T) * Cylinder(BOSS_D / 2, BOSS_H, align=(Align.CENTER, Align.CENTER, Align.MIN))
+            plate += Pos(cx + dx, cy + dy, SCREEN_T + BOSS_H) * Cylinder(PEG_D / 2, PEG_H, align=(Align.CENTER, Align.CENTER, Align.MIN))
 
     # knob holes (row A) and button holes (row B), labelled in mm
     for i, d in enumerate(KNOB_HOLES):
