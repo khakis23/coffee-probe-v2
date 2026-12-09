@@ -29,6 +29,8 @@ from build123d import (
     extrude,
     fillet,
     make_face,
+    mirror,
+    Plane,
 )
 
 IN = 25.4
@@ -79,6 +81,13 @@ PACK_X0 = W - WALL - PACK_W  # pack pushed against the right wall
 USBA_X = PACK_X0 + USBA_FROM_LEFT + (PACK_W - USBA_FROM_LEFT - USBA_FROM_RIGHT) / 2
 NOTCH_W = PLUG_BODY_W + 2 * NOTCH_PLAY
 SCREWS = [(5.0, BACK / 2), (W - 5.0, BACK / 2), (LATCH_L + 6.0, L - FRONT / 2), (W - 5.0, L - FRONT / 2)]
+
+
+def as_built(part: Part, width: float = W) -> Part:
+    """The model's axes (X = left to right, Y = back to front, seen from above with the USB end at
+    the top) are a mirror image of a real right-handed space. Flip X on export so the printed part
+    matches the lid view: battery slot on the left, probe on the right, USB-A notch over the port."""
+    return Pos(width, 0, 0) * mirror(part, about=Plane.YZ)
 
 
 def box(x0, y0, z0, dx, dy, dz) -> Part:
@@ -151,11 +160,11 @@ if __name__ == "__main__":
     out = Path(__file__).parent / "out"
     out.mkdir(exist_ok=True)
 
-    full = tray()
+    full = as_built(tray())
     export_stl(full, str(out / "battery-tray.stl"))
     export_step(full, str(out / "battery-tray.step"))
 
-    gauge = outline_gauge() + Pos(BAY_W + 10, 10, 0) * thickness_fork()
+    gauge = as_built(outline_gauge(), BAY_W + 3.2) + Pos(BAY_W + 10, 10, 0) * thickness_fork()
     export_stl(gauge, str(out / "battery-gauge.stl"))
     export_step(gauge, str(out / "battery-gauge.step"))
 

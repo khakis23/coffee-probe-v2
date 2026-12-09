@@ -8,10 +8,26 @@ the shared toolkit is `~/.local/share/print3d/README.md` (`cadpy`, `print3d prev
 | `layout-ideas.html` | The agreed layout, drawings to scale, open questions (section 10) |
 | `battery_tray.py` | Bottom layer: battery bay with the plug lock and latch, plus a quick outline gauge. Measurements and guesses are the constants at the top |
 | `fit_card.py` | About 40 min test card: screen rim, pegs and window; 3 knob holes; 3 button holes; 3 probe-cable notches |
-| `out/*.stl`, `*.step`, `*.png` | Exported parts and previews. Regenerate: `cd enclosure && cadpy battery_tray.py` |
-| `out/*.gcode` | Not in git. `cd enclosure/out && print3d slice <part>.stl -m pla` (or `-m petg`) |
+| `shell_and_top.py` | Middle shell (breadboard), top hood (screen; ESP and thermocouple board under it), top plate (knob, button) |
+| `assembly_view.py` | Writes `out/assembly-viewer.html`: the whole box in 3D in a browser, with stand-ins for the parts |
+| `out/*.stl`, `*.step`, `*.png` | Exported parts and previews. Regenerate: `cd enclosure && cadpy battery_tray.py && cadpy shell_and_top.py && cadpy assembly_view.py` |
+| `out/assembly*.jpg` | Pictures of the assembled and pulled-apart box |
+| `out/*.gcode` | Not in git. `cd enclosure/out && print3d slice <part>.stl -m pla --layer 0.35 --perimeters 2 --infill 15` |
 
-Status (2026-12-09): only the battery tray exists, sliced for PLA and checked by `print3d check`,
-**not yet printed**. Print order: `battery-gauge` first (about 23 min, 3 g PLA), then `battery-tray`
-(about 2 h 20 min, 29 g PLA). Fit card (about 40 min at draft settings: `print3d slice fit-card.stl -m pla --layer 0.35 --perimeters 2`) before the lid.
-A draft tray: `--layer 0.35 --infill 10 --perimeters 2`, about 1 h 42 min. Middle shell and lid come after the fit card.
+Model axes are the lid view (X left to right, Y back to front), which is a mirror image of real space:
+`battery_tray.as_built()` flips X on every export. Use it for any new part.
+
+Status (2026-12-09): all parts modelled, sliced at draft settings (0.35 mm layers, 2 walls, 15 % infill,
+PLA) and passed `print3d check`. **Nothing printed yet.** Order and times (estimates):
+
+| Part | Time | PLA |
+|---|---|---|
+| battery-gauge | 19 min | 3 g |
+| fit-card | 40 min | 9 g |
+| battery-tray | 1 h 43 min | 27 g |
+| shell | 2 h 6 min | 33 g |
+| top-hood | 1 h 17 min | 18 g |
+| top-plate | 44 min | 10 g |
+
+Hardware: 8 x M3x20 and 4 x M3x10 socket-head screws, a short USB-A to USB-C cable, a dab of glue for
+the screen pegs, a small cable tie for the probe cable.
