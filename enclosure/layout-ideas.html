@@ -69,17 +69,21 @@ for being up to half a hole off in any direction (USB-C opening 16.3 mm wide, kn
 (about ⅛" in from the edge: 1½" from the back edge, and ⅜" from the front edge): the tops press the board down there.
 3D view: <code>out/assembly-viewer.html</code>.</div>
 
+<div class="callout red"><b>Read this first:</b> the drawings in sections 1–9 are the first proposal. Where they differ
+from <b>Update 2</b> above, Update 2 and the 3D files in <code>enclosure/</code> are right: knob and button soldered to the
+board, a two-height top (hood and plate), the box 98 × 67 × 50 mm.</div>
+
 <div class="card big">
   <b>The short version.</b> Stack it in three layers, like a sandwich:
   <ol>
     <li><b>Bottom layer:</b> the battery pack, sliding in through the <b>left side</b>. Your locking idea works (section 5).</li>
     <li><b>Middle layer:</b> the solderable breadboard with the ESP and the thermocouple chip, USB-C at the back.</li>
-    <li><b>Lid:</b> the screen, the knob and the button are all <b>mounted to the lid</b>, not the breadboard.
-      Each one connects to the breadboard with a short plug-in wire, so the lid comes off and the screen
-      is exactly at the top with no stilts.</li>
+    <li><b>Top, in two heights:</b> a high <b>hood</b> over the back with the screen mounted under it (it plugs into the
+      breadboard with a short 4-wire lead), and a low <b>plate</b> over the front. The knob and button are
+      <b>soldered to the breadboard</b> and poke up through the plate.</li>
   </ol>
   The probe cable comes out the <b>right side</b>. Both USB ports are on the <b>back end</b>.
-  Outside size about <b>96 × 67 × 49 mm (3.8 × 2.6 × 1.9 in)</b>, about the size of a deck of cards stacked two high.
+  Outside size about <b>98 × 67 × 50 mm (3.9 × 2.6 × 2.0 in)</b>, about the size of a deck of cards stacked two high.
 </div>
 
 <div class="legend">
@@ -93,9 +97,7 @@ for being up to half a hole off in any direction (USB-C opening 16.3 mm wide, kn
 </div>
 
 <!-- ============================================================ 1. SIDE SECTION -->
-<div class="callout red"><b>Read this first:</b> the drawings in sections 1–9 are the first proposal. Where they differ
-from <b>Update 2</b> above, Update 2 and the 3D files in <code>enclosure/</code> are right: knob and button soldered to the
-board, a two-height top (hood and plate), the box 98 × 67 × 50 mm.</div>
+
 
 <h2>1. Side view, cut through the middle</h2>
 <p>Looking at the box from its right side, cut in half. The back (USB end) is on the left of the drawing, the front
@@ -340,7 +342,7 @@ board, a two-height top (hood and plate), the box 98 × 67 × 50 mm.</div>
   <h3>Rules for the breadboard</h3>
   <ul>
     <li><b>The DevKit goes at the back edge</b>, with its USB-C end lined up exactly with the edge of the breadboard
-      (or poking out 1 mm). The breadboard then sits against the back wall. Because your USB-C socket is flush
+      or just inside it. <b>Never let it stick out past the edge</b>: the box has no room for that. The breadboard then sits against the back wall. Because your USB-C socket is flush
       with the DevKit's edge, the cable plug needs to reach in: the wall gets a hole big enough for the plug's
       rubber body, not just the metal tip (section 6).</li>
     <li><b>Solder the DevKit straight to the breadboard</b>, no socket. It's about 9 mm lower and can't shake loose.
