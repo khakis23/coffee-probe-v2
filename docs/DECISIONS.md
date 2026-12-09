@@ -191,3 +191,26 @@ first turn.
   prompts stay on Keep / Later so a reset or a restart always needs a deliberate turn.
 - Tyler confirmed on 2026-12-08 that editors should keep pickup: they don't jump to the knob
   when they open.
+
+## D-017 · 2026-12-09 · The enclosure is now in scope (Tyler, Claude)
+
+D-007 left the enclosure to Tyler. On 2026-12-09 he asked for one to be designed and printed on his
+LulzBot Mini 1, powered by a USB power bank. Layout agreed from `enclosure/layout-ideas.html`
+(Tyler: "we good to build the print files?"):
+
+- **Three printed layers, stacked**: battery tray at the bottom, the solderable breadboard (ESP and
+  thermocouple chip) in a middle shell, and a lid. About 96 × 67 × 49 mm. Battery beside the board
+  would be about 125 × 95 mm, near the printer's limit.
+- **Screen, knob and button mount on the lid** and plug into headers on the breadboard, so the lid
+  comes off and the screen needs no stilts.
+- **Both USB ports on the back end**; a short USB-A to USB-C cable outside the back powers the probe.
+- **Battery slides in through the open left side** (Tyler's idea). The USB-A plug sits in a notch in
+  the back wall, so the pack can't slide out while plugged in; a front stop with crush ribs keeps it
+  pressed onto the plug, and a springy latch holds it when unplugged. Probe cable out the right side.
+- **PLA for test prints, PETG for the real box** (PLA softens near 55 °C beside a roaster).
+- Don't plug or unplug the power bank's charger during a roast: many banks cut their output for a
+  moment, which restarts the probe. To check on the bench: the bank must not switch itself off at the
+  probe's load over a full roast.
+
+Only the battery tray is modelled so far. The middle shell and lid wait for measurements of the
+DevKit, screen, button, knob and cables (`enclosure/layout-ideas.html` section 10).
