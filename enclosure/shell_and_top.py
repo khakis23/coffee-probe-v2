@@ -42,7 +42,13 @@ PROBE_CABLE = 3.0  # "slightly less than 1/8 in"
 # --- Guesses ---------------------------------------------------------------------------------
 BOARD_T = 1.6  # breadboard thickness (usual)
 USBC_PORT_H = 3.2  # USB-C socket height (standard)
-USBC_HOLE = (13.5, 8.5)  # room for the cable plug's rubber body (typical 12.3 x 6.5) + soldering slop
+USBC_PLUG = (12.3, 6.5)  # cable plug's rubber body (typical)
+
+# Parts soldered to the breadboard can only sit on its 0.1 in (2.54 mm) hole grid, and where that
+# grid starts relative to the board's edge isn't known. So anything lined up with a soldered part
+# gets up to half a pitch (1.27 mm) of error in X and Y; openings allow 1.6 mm each way.
+GRID_SLOP = 1.6
+USBC_HOLE = (USBC_PLUG[0] + 2 * GRID_SLOP, 8.5)  # 15.5 wide; height isn't grid-dependent
 
 # --- Design ----------------------------------------------------------------------------------
 FLOOR = 2.0
@@ -66,9 +72,9 @@ BY0 = WALL + 0.5  # board back edge, against the back wall (USB-C reaches the ou
 ESP_X = BX0 + 0.5 * IN  # ESP centred 1/2 in from the left edge, USB-C flush with the back edge
 KNOB = (BX0 + 0.5 * IN, BY0 + BOARD_L - 0.75 * IN)  # 1/2 in from left, 3/4 in from front
 BUTTON = (BX0 + BOARD_W - 0.5 * IN, BY0 + BOARD_L - 0.75 * IN)  # 1/2 in from right, 3/4 in from front
-KNOB_HOLE = 6.5
-BUTTON_HOLE = 14.5
-SCREEN_C = (36.0, 22.0)  # right of centre so the screen's pin plugs miss the ESP
+KNOB_HOLE = KNOB_W + 2 * GRID_SLOP  # 8.0
+BUTTON_HOLE = BUTTON_CAP + 2 * GRID_SLOP  # 15.9
+SCREEN_C = (37.0, 22.0)  # right of centre so the screen's pin plugs miss the ESP, even a grid step off
 PROBE_Y = 22.0  # probe cable exits the right wall here; thermocouple board goes nearby
 PROBE_SLOT = PROBE_CABLE + 0.4
 PROBE_DEPTH = 4.0
