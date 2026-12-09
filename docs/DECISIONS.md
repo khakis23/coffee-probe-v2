@@ -189,3 +189,5 @@ first turn.
   at once, it would open on whatever value matches where the knob was left on the list. A
   double tap would then save it. For example, the knob on the Wi-Fi power row points at "Low". The
   prompts stay on Keep / Later so a reset or a restart always needs a deliberate turn.
+- Tyler confirmed on 2026-12-08 that editors should keep pickup: they don't jump to the knob
+  when they open.
