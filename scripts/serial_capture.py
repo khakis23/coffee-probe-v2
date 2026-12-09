@@ -17,6 +17,7 @@ Needs pyserial, which every ESP-IDF Python env has: run it with the IDF Python, 
     ~/.espressif/python_env/idf5.3_py3.14_env/bin/python scripts/serial_capture.py ...
 """
 import argparse
+import errno
 import glob
 import os
 import re
@@ -58,11 +59,19 @@ def open_port(port, baud):
     # macOS raises DTR and RTS when the port opens, and pyserial then applies DTR before RTS.
     # Clearing DTR first would leave RTS on, DTR off for a moment: the ESP32-C3's USB port reads
     # that as "reset" and reboots the board (seen 2026-12-08, losing the running log). Keep DTR
-    # on while RTS drops (DTR alone only matters at reset), then drop DTR.
+    # on while RTS drops (DTR alone only matters at reset), then drop DTR. On a DevKit with a
+    # USB-UART chip and the usual two-transistor reset circuit this is also safer than the old
+    # order, though a driver that raises RTS before DTR on open could still reset it (Codex review).
     ser.dtr = True
     ser.rts = False
     ser.open()
-    ser.dtr = False
+    try:
+        ser.dtr = False
+    except OSError as exc:
+        # Ports without modem lines: pyserial ignores these same errors during open().
+        if exc.errno not in (errno.EINVAL, errno.ENOTTY):
+            ser.close()
+            raise
     return ser
 
 

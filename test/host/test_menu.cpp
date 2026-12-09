@@ -97,12 +97,38 @@ TEST_CASE("menu: the list opens where the knob points and follows it at once (#6
     CHECK(m.cursor() == Item::Flip);  // 560 * 11 / 1001 = 6, before any further reading.
     m.knob(560, 1);                   // Readings right after opening don't wait to settle.
     CHECK(m.cursor() == Item::Flip);
-    m.knob(540, 2);  // Row 6 starts at 546; the 12 hysteresis margin holds it down to 534.
+    m.knob(540, kT);  // Row 6 starts at 546; the 12 hysteresis margin holds it down to 534.
     CHECK(m.cursor() == Item::Flip);
-    m.knob(530, 3);  // 530 * 11 / 1001 = 5.
+    m.knob(530, kT);  // 530 * 11 / 1001 = 5.
     CHECK(m.cursor() == Item::Brightness);
-    m.knob(0, 4);
+    m.knob(0, kT);
     CHECK(m.cursor() == Item::TcChip);
+}
+
+TEST_CASE("menu: a list opened while the knob is still catching up ends on the row it settles on") {
+    // Codex review: the filtered knob may still be moving when an editor returns to the list.
+    Menu m{Settings{}};
+    m.knob(805, 0);   // Row 8 (Diagnostics) ends at 819...
+    m.handle(kHold, 0);
+    REQUIRE(m.cursor() == Item::Diagnostics);
+    m.knob(815, 20);  // ...within the hysteresis margin...
+    m.knob(825, 40);  // ...and settles in row 9.
+    CHECK(m.cursor() == Item::FactoryReset);
+    m.knob(815, kT);  // Once settled, the margin holds the row again.
+    CHECK(m.cursor() == Item::FactoryReset);
+}
+
+TEST_CASE("menu: a turn within one row still keeps the menu open (Codex review)") {
+    Menu m{Settings{}};
+    m.knob(10, 0);
+    m.handle(kHold, 0);
+    m.knob(10 + core::kKnobPickup, menu::kIdleCloseMs - 1000);  // Still row 0.
+    REQUIRE(m.cursor() == Item::TcChip);
+    m.tick(menu::kIdleCloseMs);
+    CHECK(m.mode() == Mode::List);
+    m.knob(10 + core::kKnobPickup + 5, menu::kIdleCloseMs + 1000);  // Jitter doesn't count.
+    m.tick(2 * menu::kIdleCloseMs - 1000);
+    CHECK(m.mode() == Mode::Closed);
 }
 
 TEST_CASE("menu: a knob never read before leaves the list at the top until its first reading") {

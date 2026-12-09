@@ -137,6 +137,9 @@ class Menu {
     uint8_t settle_samples_{0};
     bool knob_live_{false};
     uint8_t zone_{kNoZone};
+    // Where the knob last counted as input for the idle close (every kKnobPickup of travel).
+    bool activity_primed_{false};
+    uint16_t activity_ref_{0};
 };
 
 

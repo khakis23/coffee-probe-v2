@@ -196,6 +196,8 @@ void Menu::enter(Mode mode, uint32_t now_ms) {
     anchored_ = knob_seen_;
     knob_anchor_ = knob_position_;
     knob_live_ = follows_knob_at_once(mode);
+    activity_primed_ = knob_seen_;
+    activity_ref_ = knob_position_;
     zone_ = kNoZone;
     action_chosen_ = false;
     if (knob_live_ && knob_seen_) {
@@ -302,6 +304,15 @@ void Menu::knob(uint16_t position, uint32_t now_ms) {
     if (mode_ == Mode::Closed) {
         return;
     }
+    // A real turn keeps the menu open even when it stays within one row or value (Codex review:
+    // the list no longer has a pickup turn that counted as input).
+    if (!activity_primed_) {
+        activity_primed_ = true;
+        activity_ref_ = knob_position_;
+    } else if (std::abs(static_cast<int>(knob_position_) - activity_ref_) >= kKnobPickup) {
+        activity_ref_ = knob_position_;
+        last_input_ms_ = now_ms;
+    }
     if (!anchored_) {
         // The first reading since this page opened (the knob was never read before).
         anchored_ = true;
@@ -324,7 +335,11 @@ void Menu::knob(uint16_t position, uint32_t now_ms) {
     if (zones == 0) {
         return;
     }
-    const uint8_t zone = knob_zone(knob_position_, zones, zone_);
+    // A page that follows the knob at once may open while the filtered position is still
+    // catching up with a turn made on the previous page. Until it has settled, track the plain
+    // zone, so hysteresis can't hold a row the knob has already left (Codex review).
+    const bool settling = now_ms - entered_ms_ < kKnobSettleMs;
+    const uint8_t zone = knob_zone(knob_position_, zones, settling ? kNoZone : zone_);
     if (zone == zone_) {
         return;
     }
