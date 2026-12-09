@@ -336,9 +336,14 @@ void Menu::knob(uint16_t position, uint32_t now_ms) {
         return;
     }
     // A page that follows the knob at once may open while the filtered position is still
-    // catching up with a turn made on the previous page. Until it has settled, track the plain
-    // zone, so hysteresis can't hold a row the knob has already left (Codex review).
-    const bool settling = now_ms - entered_ms_ < kKnobSettleMs;
+    // catching up with a turn made on the previous page. Until it has settled (the same time and
+    // reading count as pickup), track the plain zone, so hysteresis can't hold a row the knob has
+    // already left (Codex review).
+    const bool settling = now_ms - entered_ms_ < kKnobSettleMs ||
+                          settle_samples_ < kKnobSettleSamples;
+    if (settling && settle_samples_ < kKnobSettleSamples) {
+        ++settle_samples_;
+    }
     const uint8_t zone = knob_zone(knob_position_, zones, settling ? kNoZone : zone_);
     if (zone == zone_) {
         return;

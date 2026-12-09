@@ -97,6 +97,7 @@ TEST_CASE("menu: the list opens where the knob points and follows it at once (#6
     CHECK(m.cursor() == Item::Flip);  // 560 * 11 / 1001 = 6, before any further reading.
     m.knob(560, 1);                   // Readings right after opening don't wait to settle.
     CHECK(m.cursor() == Item::Flip);
+    settle(m, 560);
     m.knob(540, kT);  // Row 6 starts at 546; the 12 hysteresis margin holds it down to 534.
     CHECK(m.cursor() == Item::Flip);
     m.knob(530, kT);  // 530 * 11 / 1001 = 5.
@@ -114,7 +115,18 @@ TEST_CASE("menu: a list opened while the knob is still catching up ends on the r
     m.knob(815, 20);  // ...within the hysteresis margin...
     m.knob(825, 40);  // ...and settles in row 9.
     CHECK(m.cursor() == Item::FactoryReset);
+    settle(m, 825);
     m.knob(815, kT);  // Once settled, the margin holds the row again.
+    CHECK(m.cursor() == Item::FactoryReset);
+}
+
+TEST_CASE("menu: knob readings missed while the list opened still get the settling time") {
+    Menu m{Settings{}};
+    m.knob(805, 0);
+    m.handle(kHold, 0);
+    REQUIRE(m.cursor() == Item::Diagnostics);
+    m.knob(815, 500);  // The first reading after ADC errors, past the 200 ms...
+    m.knob(825, 510);  // ...but the catch-up still moves the row.
     CHECK(m.cursor() == Item::FactoryReset);
 }
 
