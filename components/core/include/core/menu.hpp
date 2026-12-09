@@ -13,9 +13,11 @@
 // factory reset).
 //
 // The knob chooses (a row, a value, a page, Keep/Reset); a short press selects or saves; a long
-// press goes back or cancels. The knob is a potentiometer, so its position is absolute: on each
-// page it does nothing until it has been turned kKnobPickup ("pickup"), then whatever it points
-// at is chosen. Entering a page therefore never changes anything by itself.
+// press goes back or cancels. The knob is a potentiometer, so its position is absolute. The list
+// and the diagnostics pages show where it points as soon as they open (#64). An editor and the
+// Keep/Reset and Later/Restart prompts show the saved value or the safe choice until the knob
+// has been turned kKnobPickup ("pickup"), then follow it, so opening a page never changes a
+// setting or arms an action by itself.
 namespace core::menu {
 
 // In display order: the knob's counter-clockwise end is the top of the list.
@@ -36,9 +38,9 @@ inline constexpr uint8_t kItemCount = 11;
 
 enum class Mode : uint8_t {
     Closed,         // Normal screens. Holding the button opens the menu; the knob does nothing.
-    List,           // The item list with a cursor: knob moves it, press opens, hold closes.
+    List,           // The item list, cursor where the knob points; press opens, hold closes.
     Edit,           // One setting, full screen: knob changes it, press saves, hold cancels.
-    Diagnostics,    // Read-only, three pages: knob switches pages, any press goes back.
+    Diagnostics,    // Read-only, three pages, the one the knob points at; any press goes back.
     ConfirmReset,   // Keep / Reset, Keep chosen until the knob picks Reset. Press acts.
     RestartPrompt,  // Later / Restart, Later chosen until the knob picks Restart. Press acts.
 };
@@ -124,8 +126,9 @@ class Menu {
     uint32_t last_input_ms_{0};
     uint8_t diagnostics_page_{0};
     bool action_chosen_{false};
-    // The knob: its last position, where it was when the page opened, whether it has been
-    // turned past kKnobPickup since, and the zone it last chose.
+    // The knob: its last position, where it was when the page opened, whether it is choosing
+    // (from the start on the list and diagnostics, after pickup elsewhere), and the zone it last
+    // chose.
     bool knob_seen_{false};
     uint16_t knob_position_{0};
     bool anchored_{false};

@@ -3,7 +3,7 @@
 *The handoff between sessions. Agents update it at the end of every session; Tyler can read it any
 time to see where things stand.*
 
-**Last updated:** 2026-12-04 (Friday)
+**Last updated:** 2026-12-08 (Tuesday)
 
 ## In plain English
 
@@ -40,6 +40,14 @@ time; they can fold into the 4-hour soak, #27).
 **Artisan 4.2.0 crashed three times.** The cause was a bug in the Qt it bundles on macOS 26.7.2 and newer, not the probe.
 Tyler's Mac now runs Artisan 5.0.0, which fixes it: the probe reads on BT and a test recording didn't
 crash. The guides now ask for Artisan 5.0.0 or newer (D-015).
+
+**2026-12-08: two more roasts, no problems found in what the probe keeps.** The serial log itself isn't
+stored, so what's left of the roasts is the probe's own record: since it was last powered on it had not
+restarted, crashed or seen a power dip, and no crash report was saved. Reading the log rebooted the probe
+once (the log script's fault, now fixed; the probe was idle). Tyler reported that the settings list
+always opened at the top whatever the knob's position: the list and diagnostics now open where the knob
+points (#64, D-016). Editors still show the saved value until the knob turns, so a double tap can't save
+a value nobody chose.
 
 ## MVP plan (D-008)
 
@@ -143,6 +151,9 @@ A generic ESP32-C3 DevKit is the main board. Tyler and his staff will use a few 
 temperature only. The enclosure is Tyler's; this project delivers firmware, guides and a wiring guide.
 
 ## Waiting on Tyler
+
+- **#64, 2 minutes, when the new firmware is on the board**: open the menu with the knob halfway; the
+  cursor should be on a middle row, not the top. Turn the knob slowly end to end; open Diagnostics.
 
 - **#17 (TYLER), when convenient**: the 1-hour Artisan run and a laptop-sleep check (setup, unplug and
   power-cut checks already passed). Can be done as part of #27's soak instead.

@@ -175,3 +175,17 @@ saved roast has a reading every 2 s from CHARGE to DROP with no gaps or -1.
   recording did not crash. A copy of 4.2.0 is kept on his Mac in case he needs to go back.
 - The setup-guide pictures are still from 4.2.0. Retake them if the Artisan 5 screens differ enough to
   confuse staff.
+
+## D-016 · 2026-12-08 · The menu list and diagnostics follow the knob at once (Tyler, Claude)
+
+Tyler, after two roasts: opening the settings menu always put the cursor on the first row, even with
+the knob turned halfway. The knob is a potentiometer, so the screen should show where it physically
+points (#64). D-014's pickup made the list and diagnostics start at the top and then jump on the
+first turn.
+
+- **The list and the diagnostics pages follow the knob from the moment they open**, including on the
+  way back from an editor. Moving around changes nothing, so they need no pickup.
+- **Editors and the Keep/Reset and Later/Restart prompts keep pickup.** If the editor followed the knob
+  at once, it would open on whatever value matches where the knob was left on the list. A
+  double tap would then save it. For example, the knob on the Wi-Fi power row points at "Low". The
+  prompts stay on Keep / Later so a reset or a restart always needs a deliberate turn.

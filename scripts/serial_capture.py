@@ -55,9 +55,14 @@ def open_port(port, baud):
     ser.port = port
     ser.baudrate = baud
     ser.timeout = 0.2
-    ser.dtr = False
+    # macOS raises DTR and RTS when the port opens, and pyserial then applies DTR before RTS.
+    # Clearing DTR first would leave RTS on, DTR off for a moment: the ESP32-C3's USB port reads
+    # that as "reset" and reboots the board (seen 2026-12-08, losing the running log). Keep DTR
+    # on while RTS drops (DTR alone only matters at reset), then drop DTR.
+    ser.dtr = True
     ser.rts = False
     ser.open()
+    ser.dtr = False
     return ser
 
 

@@ -179,16 +179,30 @@ uint8_t choice_index(Item item, const Settings& s) {
     return 0;
 }
 
+namespace {
+
+// The knob is a potentiometer, so where it points is the choice: pages that only move around
+// (the list, the diagnostics pages) show it from the moment they open (#64). Pages that change
+// something (an editor, the Keep/Reset and Later/Restart prompts) wait for a turn ("pickup"),
+// so opening one never changes a setting or arms an action by itself.
+bool follows_knob_at_once(Mode mode) { return mode == Mode::List || mode == Mode::Diagnostics; }
+
+}  // namespace
+
 void Menu::enter(Mode mode, uint32_t now_ms) {
     mode_ = mode;
     entered_ms_ = now_ms;
     settle_samples_ = 0;
-    // Pickup: the knob does nothing on the new page until it is turned from where it is now.
     anchored_ = knob_seen_;
     knob_anchor_ = knob_position_;
-    knob_live_ = false;
+    knob_live_ = follows_knob_at_once(mode);
     zone_ = kNoZone;
     action_chosen_ = false;
+    if (knob_live_ && knob_seen_) {
+        // Drawn at the knob's position from the first frame, not after the next reading.
+        zone_ = knob_zone(knob_position_, zone_count(), kNoZone);
+        choose(zone_);
+    }
 }
 
 Action Menu::handle(ButtonEvent event, uint32_t now_ms) {
