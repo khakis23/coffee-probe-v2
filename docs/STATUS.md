@@ -70,6 +70,12 @@ the last three days.
 **M0–M2 code merged; M3 (Wi-Fi + Modbus) code merged.** Hardware checks for #12, #14 and #16 are
 pending (their issues stay open until they pass). Next: the M4 minimal screen for the MVP.
 
+## Enclosure (D-017, branch `claude/chore-enclosure`)
+
+Started 2026-12-09 at Tyler's request. Layout agreed (`enclosure/layout-ideas.html`). All parts
+modelled (tray, fit card, shell, top hood, top plate) and sliced for PLA at draft settings; nothing
+printed. 3D view: `enclosure/out/assembly-viewer.html`. Parts list and times: `enclosure/README.md`.
+
 ## Merged on 2026-12-03
 
 | PR | Ticket | What it does |
@@ -152,6 +158,10 @@ temperature only. The enclosure is Tyler's; this project delivers firmware, guid
 
 ## Waiting on Tyler
 
+- **Enclosure (D-017), when the printer arrives**: load **2.85 mm** filament (1.75 mm won't fit the Mini 1),
+  print the battery gauge and the fit card first and report what fits, then the tray, shell and tops
+  (order and times in `enclosure/README.md`). Buy 8 x M3x20 and 4 x M3x10 socket-head screws and a
+  short USB-A to USB-C cable.
 - **#64, 2 minutes, when the new firmware is on the board**: open the menu with the knob halfway; the
   cursor should be on a middle row, not the top. Turn the knob slowly end to end; open Diagnostics.
 

@@ -21,3 +21,6 @@ cmake-build-*/
 # Agent scratch space (briefs, worktrees, logs)
 .scratch/
 __pycache__/
+
+# Enclosure: sliced G-code is regenerated with `print3d slice` (enclosure/README.md)
+enclosure/out/*.gcode
